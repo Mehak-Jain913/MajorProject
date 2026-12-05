@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { AlertCard } from '../../components/ui/AlertCard';
-import { InsightCard } from '../../components/ui/InsightCard';
 import { WorkforceRequirement } from '../../components/labour/WorkforceRequirement';
 import { TomorrowReadinessLabour } from '../../components/labour/TomorrowReadinessLabour';
 import { WorkerTable } from '../../components/labour/WorkerTable';
@@ -13,20 +11,15 @@ import { MarkAttendanceModal } from '../../components/labour/MarkAttendanceModal
 import { AllocationModal } from '../../components/labour/AllocationModal';
 import { useLabour } from '../../hooks/useLabour';
 import { useProjects } from '../../hooks/useProjects';
-import { formatLakhs } from '../../utils/formatters';
 import {
   Users,
   UserCheck,
   Plus,
-  Clock,
   DollarSign,
   TrendingUp,
   ShieldAlert,
-  Sparkles,
   PieChart,
   Layers,
-  Sun,
-  AlertTriangle,
 } from 'lucide-react';
 
 export const labourTabs = [
@@ -39,17 +32,50 @@ export const labourTabs = [
 ];
 
 export const LabourPage = () => {
-  const navigate = useNavigate();
-  const { workers, contractors, attendance, alerts, intelligence, costs } = useLabour();
+  const { workers, supervisors, contractors, attendance, allocations, alerts } = useLabour();
   const { projects } = useProjects();
 
   const [isAddWorkerOpen, setIsAddWorkerOpen] = useState(false);
   const [isMarkAttendanceOpen, setIsMarkAttendanceOpen] = useState(false);
   const [isAllocationOpen, setIsAllocationOpen] = useState(false);
 
-  const totalWorkforce = workers.length || 120;
-  const presentToday = attendance.filter((a) => a.status === 'Present').length || 103;
-  const attendanceRate = Math.round((presentToday / (totalWorkforce || 1)) * 100);
+  const totalWorkforce = workers.length;
+  const latestDate = attendance[0]?.date;
+  const latestAttendance = latestDate ? attendance.filter((a) => a.date === latestDate) : [];
+  const presentToday = latestAttendance.filter((a) => a.status === 'Present').length;
+  const attendanceRate = totalWorkforce > 0 ? Math.round((presentToday / totalWorkforce) * 100) : 0;
+
+  const allocatedCount = allocations.reduce(
+    (sum, a) => sum + (parseInt(a.allocatedWorkers, 10) || 0),
+    0
+  );
+  const requiredCount = allocations.reduce(
+    (sum, a) => sum + (parseInt(a.requiredWorkers, 10) || 0),
+    0
+  );
+  const shortageCount = Math.max(0, requiredCount - totalWorkforce);
+  const reserveCount = Math.max(0, totalWorkforce - allocatedCount);
+
+  const dailyPayroll = workers
+    .filter((w) => w.status === 'Active')
+    .reduce((sum, w) => sum + (parseFloat(w.dailyRate) || 0), 0);
+  const dailyPayrollLakhs = Math.round((dailyPayroll / 100000) * 100) / 100;
+
+  // Compute trade cost breakdown dynamically from workers
+  const colors = ['bg-amber-500', 'bg-slate-800', 'bg-emerald-500', 'bg-blue-500', 'bg-rose-500'];
+  const tradePayrollMap = new Map();
+  workers.forEach((w) => {
+    const t = w.trade || 'General';
+    const monthly = (parseFloat(w.dailyRate) || 0) * 26;
+    tradePayrollMap.set(t, (tradePayrollMap.get(t) || 0) + monthly);
+  });
+  const totalMonthlyPayroll = Array.from(tradePayrollMap.values()).reduce((s, v) => s + v, 0);
+  const tradeCostBreakdown = Array.from(tradePayrollMap.entries()).map(([trade, val], idx) => ({
+    trade,
+    amountLakhs: Math.round((val / 100000) * 100) / 100,
+    percentage: totalMonthlyPayroll > 0 ? Math.round((val / totalMonthlyPayroll) * 100) : 0,
+    color: colors[idx % colors.length],
+  }));
 
   return (
     <div className="space-y-6">
@@ -62,7 +88,7 @@ export const LabourPage = () => {
             </span>
             <span className="text-xs text-slate-400">•</span>
             <span className="text-xs font-semibold text-slate-500">
-              {totalWorkforce} Active Registered Workers
+              {totalWorkforce} Workers • {supervisors.length} Supervisors
             </span>
           </div>
 
@@ -70,21 +96,14 @@ export const LabourPage = () => {
             Labour & Workforce
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitor workforce availability, attendance, deployment and productivity.
+            Monitor workforce availability, daily attendance, allocations, and wage costs.
           </p>
         </div>
 
-        {/* Action Controls */}
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            leftIcon={Plus}
-            onClick={() => setIsAddWorkerOpen(true)}
-          >
+          <Button variant="outline" size="sm" leftIcon={Plus} onClick={() => setIsAddWorkerOpen(true)}>
             Add Worker
           </Button>
-
           <Button
             variant="secondary"
             size="sm"
@@ -93,7 +112,6 @@ export const LabourPage = () => {
           >
             Mark Attendance
           </Button>
-
           <Button
             variant="primary"
             size="sm"
@@ -105,7 +123,7 @@ export const LabourPage = () => {
         </div>
       </div>
 
-      {/* 2. SUMMARY METRICS BAR (8 KPI Cards) */}
+      {/* 2. SUMMARY METRICS BAR */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
@@ -117,7 +135,7 @@ export const LabourPage = () => {
 
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            Present Today
+            Present (Latest)
           </span>
           <div className="text-xl font-extrabold text-emerald-600 mt-0.5">{presentToday}</div>
           <span className="text-[10px] text-emerald-700 font-semibold block">{attendanceRate}% Rate</span>
@@ -133,25 +151,25 @@ export const LabourPage = () => {
 
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            Allocated Today
+            Allocated
           </span>
-          <div className="text-xl font-extrabold text-slate-900 mt-0.5">96</div>
-          <span className="text-[10px] text-slate-500 block">On Active Tasks</span>
+          <div className="text-xl font-extrabold text-slate-900 mt-0.5">{allocatedCount}</div>
+          <span className="text-[10px] text-slate-500 block">Shift Assignments</span>
         </div>
 
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            Available Reserve
+            Reserve
           </span>
-          <div className="text-xl font-extrabold text-blue-600 mt-0.5">7</div>
+          <div className="text-xl font-extrabold text-blue-600 mt-0.5">{reserveCount}</div>
           <span className="text-[10px] text-blue-700 font-semibold block">Unassigned</span>
         </div>
 
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            Tomorrow Req.
+            Required
           </span>
-          <div className="text-xl font-extrabold text-slate-900 mt-0.5">118</div>
+          <div className="text-xl font-extrabold text-slate-900 mt-0.5">{requiredCount}</div>
           <span className="text-[10px] text-slate-500 block">Planned Crew</span>
         </div>
 
@@ -159,43 +177,48 @@ export const LabourPage = () => {
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
             Shortage
           </span>
-          <div className="text-xl font-extrabold text-red-600 mt-0.5">-15</div>
+          <div className="text-xl font-extrabold text-red-600 mt-0.5">
+            {shortageCount > 0 ? `-${shortageCount}` : 0}
+          </div>
           <span className="text-[10px] text-red-700 font-semibold block">Workers Needed</span>
         </div>
 
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            Daily Cost
+            Daily Wage Est.
           </span>
-          <div className="text-xl font-extrabold text-slate-900 mt-0.5">₹1.12 L</div>
-          <span className="text-[10px] text-slate-500 block">Payroll Today</span>
+          <div className="text-xl font-extrabold text-slate-900 mt-0.5">₹{dailyPayrollLakhs} L</div>
+          <span className="text-[10px] text-slate-500 block">Active Crew Rate</span>
         </div>
       </div>
 
-      {/* 3. DUAL COLUMN: WORKFORCE REQUIREMENT & TOMORROW READINESS */}
+      {/* 3. DUAL COLUMN: WORKFORCE REQUIREMENT & READINESS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <WorkforceRequirement />
         <TomorrowReadinessLabour onAction={() => setIsAllocationOpen(true)} />
       </div>
 
-      {/* 4. LABOUR ALERTS & INTELLIGENCE PREVIEW (2 COLUMNS) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2-Cols: Workforce Alerts & Cost Snapshot */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card
-            header={
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-5 h-5 text-red-600" />
-                  <h3 className="text-base font-bold text-slate-900">Workforce & Trade Alerts</h3>
-                </div>
-                <Badge variant="danger" size="sm">
-                  {alerts.length} Operational Flags
-                </Badge>
+      {/* 4. ALERTS & LABOUR COST BREAKDOWN */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card
+          header={
+            <div className="flex items-center justify-between w-full">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-red-600" />
+                <h3 className="text-base font-bold text-slate-900">Workforce & Trade Alerts</h3>
               </div>
-            }
-            subtitle="Trade shortages, overtime spikes, and workforce capacity bottlenecks."
-          >
+              <Badge variant={alerts.length > 0 ? 'danger' : 'emerald'} size="sm">
+                {alerts.length} Flags
+              </Badge>
+            </div>
+          }
+          subtitle="Trade shortages, overtime spikes, and workforce capacity bottlenecks."
+        >
+          {alerts.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-400">
+              No workforce alerts currently triggered.
+            </p>
+          ) : (
             <div className="space-y-3">
               {alerts.map((alt) => (
                 <AlertCard
@@ -209,29 +232,33 @@ export const LabourPage = () => {
                 />
               ))}
             </div>
-          </Card>
+          )}
+        </Card>
 
-          {/* Labour Cost Breakdown Bar */}
-          <Card
-            header={
-              <div className="flex items-center gap-2">
-                <PieChart className="w-5 h-5 text-slate-800" />
-                <h3 className="text-base font-bold text-slate-900">Labour Cost Breakdown</h3>
-              </div>
-            }
-            subtitle="Monthly payroll allocation across major skill trades."
-          >
+        <Card
+          header={
+            <div className="flex items-center gap-2">
+              <PieChart className="w-5 h-5 text-slate-800" />
+              <h3 className="text-base font-bold text-slate-900">Estimated Monthly Labour Cost</h3>
+            </div>
+          }
+          subtitle="Projected 26-day payroll breakdown by skill trade."
+        >
+          {tradeCostBreakdown.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-400">
+              Register workers with daily wage rates to view monthly cost estimates.
+            </p>
+          ) : (
             <div className="space-y-3">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-bold text-slate-700">Monthly Labour Expenditure:</span>
+                <span className="font-bold text-slate-700">Estimated Monthly Payroll:</span>
                 <span className="text-base font-extrabold text-slate-900">
-                  ₹{costs.thisMonthLakhs} Lakhs
+                  ₹{Math.round((totalMonthlyPayroll / 100000) * 100) / 100} Lakhs
                 </span>
               </div>
 
-              {/* Stacked Bar */}
               <div className="w-full h-3 rounded-full bg-slate-100 flex overflow-hidden">
-                {costs.tradeBreakdown.map((item, idx) => (
+                {tradeCostBreakdown.map((item, idx) => (
                   <div
                     key={idx}
                     className={`${item.color} h-full`}
@@ -241,9 +268,8 @@ export const LabourPage = () => {
                 ))}
               </div>
 
-              {/* Legend Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] pt-2">
-                {costs.tradeBreakdown.map((item, idx) => (
+                {tradeCostBreakdown.map((item, idx) => (
                   <div key={idx} className="flex items-center gap-1.5">
                     <span className={`w-2.5 h-2.5 rounded-full ${item.color} shrink-0`} />
                     <span className="text-slate-600 truncate">{item.trade}:</span>
@@ -252,37 +278,11 @@ export const LabourPage = () => {
                 ))}
               </div>
             </div>
-          </Card>
-        </div>
-
-        {/* Right 1-Col: Labour Intelligence Preview */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>Labour Intelligence</span>
-            </h3>
-            <Badge variant="amber" size="sm">
-              Intelligence Preview
-            </Badge>
-          </div>
-
-          {intelligence.map((ins) => (
-            <InsightCard
-              key={ins.id}
-              type={ins.badgeLabel}
-              title={ins.title}
-              description={ins.description}
-              confidence={ins.confidence}
-              recommendation={ins.recommendation}
-              impact={ins.impact}
-              onApply={() => setIsAllocationOpen(true)}
-            />
-          ))}
-        </div>
+          )}
+        </Card>
       </div>
 
-      {/* 5. WORKER DIRECTORY PREVIEW */}
+      {/* 5. WORKER DIRECTORY */}
       <WorkerTable
         workers={workers}
         contractors={contractors}

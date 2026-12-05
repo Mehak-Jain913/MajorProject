@@ -6,16 +6,20 @@ import { Select } from '../../components/forms/Select';
 import { Textarea } from '../../components/forms/Textarea';
 import { Button } from '../../components/ui/Button';
 import { useProjects } from '../../hooks/useProjects';
+import { useLabour } from '../../hooks/useLabour';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { PROJECT_TYPES } from '../../mock/projectData';
 import { Building2, ArrowLeft, Save, Calendar, User, MapPin, DollarSign, Briefcase } from 'lucide-react';
 
 export const ProjectEditPage = () => {
   const { id, projectId } = useParams();
-  const currentId = projectId || id || 'PRJ-001';
+  const currentId = projectId || id;
   const navigate = useNavigate();
 
   const { getProjectById, updateProject } = useProjects();
+  const { supervisors } = useLabour();
+  const { user } = useAuth();
   const { addToast } = useToast();
 
   const project = getProjectById(currentId);
@@ -26,15 +30,18 @@ export const ProjectEditPage = () => {
     client: '',
     location: '',
     type: 'Residential',
-    manager: 'Sarah Jenkins',
+    manager: user?.name || '',
+    supervisorIds: [],
     startDate: '',
     targetDate: '',
     budget: '',
+    progress: '0',
     description: '',
-    status: 'On Track',
+    status: 'Planning',
   });
 
   const [errors, setErrors] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (project) {
@@ -44,15 +51,17 @@ export const ProjectEditPage = () => {
         client: project.client || '',
         location: project.location || '',
         type: project.type || 'Residential',
-        manager: project.manager || 'Sarah Jenkins',
+        manager: project.manager || user?.name || '',
+        supervisorIds: Array.isArray(project.supervisorIds) ? project.supervisorIds : [],
         startDate: project.startDate || '',
         targetDate: project.targetDate || '',
         budget: project.budget !== undefined ? String(project.budget) : '',
+        progress: project.progress !== undefined ? String(project.progress) : '0',
         description: project.description || '',
-        status: project.status || 'On Track',
+        status: project.status || 'Planning',
       });
     }
-  }, [project]);
+  }, [project, user?.name]);
 
   if (!project) {
     return (
@@ -106,22 +115,44 @@ export const ProjectEditPage = () => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const toggleSupervisor = (supId) => {
+    setFormData((prev) => {
+      const current = prev.supervisorIds || [];
+      return {
+        ...prev,
+        supervisorIds: current.includes(supId)
+          ? current.filter((item) => item !== supId)
+          : [...current, supId],
+      };
+    });
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
-    updateProject(project.id, {
+    setIsSaving(true);
+    const res = await updateProject(project.id, {
       ...formData,
       budget: parseFloat(formData.budget),
+      progress: Math.min(100, Math.max(0, parseFloat(formData.progress) || 0)),
     });
+    setIsSaving(false);
 
-    addToast({
-      title: 'Project Details Updated',
-      message: `"${formData.name}" has been updated successfully.`,
-      type: 'success',
-    });
-
-    navigate(`/projects/${project.id}`);
+    if (res?.success) {
+      addToast({
+        title: 'Project Details Updated',
+        message: `"${formData.name}" has been updated successfully.`,
+        type: 'success',
+      });
+      navigate(`/projects/${project.id}`);
+    } else {
+      addToast({
+        title: 'Update Failed',
+        message: res?.error || 'Could not update project.',
+        type: 'danger',
+      });
+    }
   };
 
   return (
@@ -264,6 +295,44 @@ export const ProjectEditPage = () => {
             />
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Progress (%)"
+              name="progress"
+              type="number"
+              min="0"
+              max="100"
+              value={formData.progress}
+              onChange={handleChange}
+            />
+          </div>
+
+          {supervisors.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Assigned Site Supervisors
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-32 overflow-y-auto p-3 rounded-xl border border-slate-200 bg-slate-50">
+                {supervisors.map((sup) => (
+                  <label
+                    key={sup.id}
+                    className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={(formData.supervisorIds || []).includes(sup.id)}
+                      onChange={() => toggleSupervisor(sup.id)}
+                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span className="truncate font-medium">
+                      {sup.name} ({sup.specialization})
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
           <Textarea
             label="Project Description"
             name="description"
@@ -276,7 +345,7 @@ export const ProjectEditPage = () => {
             <Button variant="outline" type="button" onClick={() => navigate(`/projects/${project.id}`)}>
               Cancel
             </Button>
-            <Button variant="primary" type="submit" leftIcon={Save}>
+            <Button variant="primary" type="submit" leftIcon={Save} isLoading={isSaving}>
               Save Changes
             </Button>
           </div>

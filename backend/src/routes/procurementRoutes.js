@@ -1,8 +1,10 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, requireProjectManager } from '../middleware/authMiddleware.js';
 import {
   getProcurementBootstrap,
   createSupplier,
+  updateSupplier,
+  deleteSupplier,
   createPurchaseRequest,
   updatePurchaseRequestStatus,
   createPurchaseOrder,
@@ -14,10 +16,12 @@ import {
 
 const router = Router();
 
-router.use(protect);
+router.use(protect, requireProjectManager);
 
 router.get('/bootstrap', getProcurementBootstrap);
 router.post('/suppliers', createSupplier);
+router.put('/suppliers/:id', updateSupplier);
+router.delete('/suppliers/:id', deleteSupplier);
 router.post('/purchase-requests', createPurchaseRequest);
 router.patch('/purchase-requests/:id/status', updatePurchaseRequestStatus);
 router.post('/purchase-orders', createPurchaseOrder);

@@ -1,26 +1,21 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import {
-  INITIAL_PROJECTS,
-  INITIAL_BLOCKS,
-  INITIAL_LEVELS,
-  INITIAL_PHASES,
-  INITIAL_MILESTONES,
-  INITIAL_TASKS,
-  INITIAL_ACTIVITIES,
-} from '../mock/projectData';
-import { apiClient, createSyncQueue } from '../services/api';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiClient } from '../services/api';
 import { useAuth } from './useAuth';
+import { useNotifications } from './useNotifications';
 
 const ProjectContext = createContext({
   projects: [],
+  sites: [],
   blocks: [],
   levels: [],
   phases: [],
   milestones: [],
   tasks: [],
   activities: [],
-  selectedProjectId: 'PRJ-001',
+  selectedProjectId: '',
+  isLoading: false,
   setSelectedProjectId: () => {},
+  refreshProjects: async () => {},
   getProjectById: () => null,
   getBlocksByProjectId: () => [],
   getLevelsByBlockId: () => [],
@@ -28,235 +23,280 @@ const ProjectContext = createContext({
   getMilestonesByProjectId: () => [],
   getTasksByProjectId: () => [],
   getActivitiesByProjectId: () => [],
-  addProject: () => {},
-  updateProject: () => {},
-  addTask: () => {},
-  updateTask: () => {},
+  addProject: async () => ({ success: false }),
+  updateProject: async () => ({ success: false }),
+  deleteProject: async () => ({ success: false }),
+  assignSupervisorsToProject: async () => ({ success: false }),
+  addSite: async () => ({ success: false }),
+  updateSite: async () => ({ success: false }),
+  deleteSite: async () => ({ success: false }),
+  addTask: async () => ({ success: false }),
+  updateTask: async () => ({ success: false }),
 });
 
 export const ProjectProvider = ({ children }) => {
-  const { isAuthenticated } = useAuth();
-  const [projects, setProjects] = useState(INITIAL_PROJECTS);
-  const [blocks, setBlocks] = useState(INITIAL_BLOCKS);
-  const [levels, setLevels] = useState(INITIAL_LEVELS);
-  const [phases, setPhases] = useState(INITIAL_PHASES);
-  const [milestones, setMilestones] = useState(INITIAL_MILESTONES);
-  const [tasks, setTasks] = useState(INITIAL_TASKS);
-  const [activities, setActivities] = useState(INITIAL_ACTIVITIES);
-  const [selectedProjectId, setSelectedProjectId] = useState('PRJ-001');
-  const enqueueSyncRef = useRef(createSyncQueue());
+  const { isAuthenticated, user } = useAuth();
+  const { refreshNotifications } = useNotifications();
+  const [projects, setProjects] = useState([]);
+  const [sites, setSites] = useState([]);
+  const [blocks, setBlocks] = useState([]);
+  const [levels, setLevels] = useState([]);
+  const [phases, setPhases] = useState([]);
+  const [milestones, setMilestones] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [selectedProjectId, setSelectedProjectId] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const resetState = useCallback(() => {
+    setProjects([]);
+    setSites([]);
+    setBlocks([]);
+    setLevels([]);
+    setPhases([]);
+    setMilestones([]);
+    setTasks([]);
+    setActivities([]);
+    setSelectedProjectId('');
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const [projRes, sitesRes] = await Promise.all([
+        apiClient.get('/projects/bootstrap'),
+        apiClient.get('/sites'),
+      ]);
+
+      if (projRes?.success && projRes.data) {
+        const {
+          projects: p = [],
+          blocks: b = [],
+          levels: l = [],
+          phases: ph = [],
+          milestones: m = [],
+          tasks: t = [],
+          activities: a = [],
+        } = projRes.data;
+        setProjects(p);
+        setBlocks(b);
+        setLevels(l);
+        setPhases(ph);
+        setMilestones(m);
+        setTasks(t);
+        setActivities(a);
+        setSelectedProjectId((prev) => {
+          if (prev && p.some((prj) => prj.id === prev)) return prev;
+          return p[0]?.id || '';
+        });
+      }
+
+      if (sitesRes?.success && Array.isArray(sitesRes.data)) {
+        setSites(sitesRes.data);
+      }
+    } catch (err) {
+      console.warn('Unable to load projects/sites from API:', err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isAuthenticated, resetState]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-
-    apiClient
-      .get('/projects/bootstrap')
-      .then((res) => {
-        if (cancelled || !res?.success || !res.data) return;
-        const { projects: p, blocks: b, levels: l, phases: ph, milestones: m, tasks: t, activities: a } =
-          res.data;
-        if (Array.isArray(p)) setProjects(p);
-        if (Array.isArray(b)) setBlocks(b);
-        if (Array.isArray(l)) setLevels(l);
-        if (Array.isArray(ph)) setPhases(ph);
-        if (Array.isArray(m)) setMilestones(m);
-        if (Array.isArray(t)) setTasks(t);
-        if (Array.isArray(a)) setActivities(a);
-      })
-      .catch((err) => {
-        console.warn('Unable to load projects from API, using local state:', err.message);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    refreshProjects();
+  }, [isAuthenticated, user?.id, refreshProjects, resetState]);
 
   const getProjectById = (id) => {
-    return projects.find((p) => p.id === id || p.code === id) || projects[0] || null;
+    if (!id) return projects[0] || null;
+    return projects.find((p) => p.id === id || p.code === id) || null;
   };
 
-  const getBlocksByProjectId = (projectId) => {
-    return blocks.filter((b) => b.projectId === projectId);
+  const getBlocksByProjectId = (projectId) => blocks.filter((b) => b.projectId === projectId);
+
+  const getLevelsByBlockId = (blockId) =>
+    levels.filter((l) => l.blockId === blockId).sort((a, b) => a.order - b.order);
+
+  const getPhasesByProjectId = (projectId) => phases.filter((p) => p.projectId === projectId);
+
+  const getMilestonesByProjectId = (projectId) =>
+    milestones.filter((m) => m.projectId === projectId);
+
+  const getTasksByProjectId = (projectId) => tasks.filter((t) => t.projectId === projectId);
+
+  const getActivitiesByProjectId = (projectId) =>
+    activities.filter((a) => a.projectId === projectId);
+
+  const addProject = async (projectData) => {
+    try {
+      const res = await apiClient.post('/projects', {
+        ...projectData,
+        manager: projectData.manager || user?.name || '',
+      });
+      if (res?.success && res.data?.project) {
+        const { project, blocks: b = [], levels: l = [], phases: ph = [], milestones: m = [], activity } = res.data;
+        setProjects((prev) => [project, ...prev]);
+        if (b.length) setBlocks((prev) => [...prev, ...b]);
+        if (l.length) setLevels((prev) => [...prev, ...l]);
+        if (ph.length) setPhases((prev) => [...prev, ...ph]);
+        if (m.length) setMilestones((prev) => [...prev, ...m]);
+        if (activity) setActivities((prev) => [activity, ...prev]);
+        setSelectedProjectId((prev) => prev || project.id);
+        refreshNotifications();
+        return { success: true, project };
+      }
+      return { success: false, error: res?.error || 'Failed to create project.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to create project.' };
+    }
   };
 
-  const getLevelsByBlockId = (blockId) => {
-    return levels.filter((l) => l.blockId === blockId).sort((a, b) => a.order - b.order);
+  const updateProject = async (projectId, updatedFields) => {
+    try {
+      const res = await apiClient.put(`/projects/${encodeURIComponent(projectId)}`, updatedFields);
+      if (res?.success && res.data?.project) {
+        const { project, activity } = res.data;
+        setProjects((prev) =>
+          prev.map((p) => (p.id === project.id || p.code === projectId ? project : p))
+        );
+        if (activity) setActivities((prev) => [activity, ...prev]);
+        return { success: true, project };
+      }
+      return { success: false, error: res?.error || 'Failed to update project.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update project.' };
+    }
   };
 
-  const getPhasesByProjectId = (projectId) => {
-    const prjPhases = phases.filter((p) => p.projectId === projectId);
-    if (prjPhases.length > 0) return prjPhases;
-    return [
-      { id: `PHS-1-${projectId}`, projectId, name: 'Foundation & Substructure', plannedProgress: 80, actualProgress: 80, variance: 0, status: 'Completed' },
-      { id: `PHS-2-${projectId}`, projectId, name: 'Superstructure Framing', plannedProgress: 50, actualProgress: 45, variance: -5, status: 'In Progress' },
-      { id: `PHS-3-${projectId}`, projectId, name: 'Brickwork & Masonry', plannedProgress: 30, actualProgress: 25, variance: -5, status: 'In Progress' },
-      { id: `PHS-4-${projectId}`, projectId, name: 'Electrical & Plumbing', plannedProgress: 15, actualProgress: 10, variance: -5, status: 'Scheduled' },
-    ];
+  const assignSupervisorsToProject = async (projectId, supervisorIds) => {
+    try {
+      const res = await apiClient.patch(
+        `/projects/${encodeURIComponent(projectId)}/supervisors`,
+        { supervisorIds }
+      );
+      if (res?.success && res.data?.project) {
+        const { project, activity } = res.data;
+        setProjects((prev) => prev.map((p) => (p.id === project.id ? project : p)));
+        if (activity) setActivities((prev) => [activity, ...prev]);
+        return { success: true, project };
+      }
+      return { success: false, error: res?.error || 'Failed to assign supervisors.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to assign supervisors.' };
+    }
   };
 
-  const getMilestonesByProjectId = (projectId) => {
-    const prjMilestones = milestones.filter((m) => m.projectId === projectId);
-    if (prjMilestones.length > 0) return prjMilestones;
-    return [
-      { id: `MLS-1-${projectId}`, projectId, name: 'Site Kickoff', status: 'Completed', date: '01 Apr 2026', description: 'Project mobilized and site layout prepared.' },
-      { id: `MLS-2-${projectId}`, projectId, name: 'Foundation Complete', status: 'In Progress', targetDate: '15 Oct 2026', description: 'Substructure excavation and concrete slab.' },
-      { id: `MLS-3-${projectId}`, projectId, name: 'Roof Topoff', status: 'Upcoming', targetDate: '20 Jan 2027', description: 'Final structural level concrete casting.' },
-    ];
+  const deleteProject = async (projectId) => {
+    try {
+      const res = await apiClient.delete(`/projects/${encodeURIComponent(projectId)}`);
+      if (res?.success) {
+        const deletedId = res.data?.deletedId || projectId;
+        setProjects((prev) => {
+          const next = prev.filter((p) => p.id !== deletedId && p.code !== projectId);
+          setSelectedProjectId((curr) => (curr === deletedId ? next[0]?.id || '' : curr));
+          return next;
+        });
+        setBlocks((prev) => prev.filter((b) => b.projectId !== deletedId));
+        setPhases((prev) => prev.filter((p) => p.projectId !== deletedId));
+        setMilestones((prev) => prev.filter((m) => m.projectId !== deletedId));
+        setTasks((prev) => prev.filter((t) => t.projectId !== deletedId));
+        setActivities((prev) => prev.filter((a) => a.projectId !== deletedId));
+        setSites((prev) =>
+          prev.map((s) =>
+            s.projectId === deletedId ? { ...s, projectId: '', projectName: '' } : s
+          )
+        );
+        refreshNotifications();
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Failed to delete project.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to delete project.' };
+    }
   };
 
-  const getTasksByProjectId = (projectId) => {
-    return tasks.filter((t) => t.projectId === projectId);
+  const addSite = async (siteData) => {
+    try {
+      const res = await apiClient.post('/sites', siteData);
+      if (res?.success && res.data) {
+        setSites((prev) => [res.data, ...prev]);
+        refreshNotifications();
+        return { success: true, site: res.data };
+      }
+      return { success: false, error: res?.error || 'Failed to create site.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to create site.' };
+    }
   };
 
-  const getActivitiesByProjectId = (projectId) => {
-    const prjActivities = activities.filter((a) => a.projectId === projectId);
-    if (prjActivities.length > 0) return prjActivities;
-    return [
-      { id: 'ACT-DEF-1', projectId, timestamp: 'Today — 09:00 AM', actor: 'System', action: 'Project context initialized.', type: 'info' },
-    ];
+  const updateSite = async (siteId, updates) => {
+    try {
+      const res = await apiClient.put(`/sites/${encodeURIComponent(siteId)}`, updates);
+      if (res?.success && res.data) {
+        setSites((prev) => prev.map((s) => (s.id === siteId ? res.data : s)));
+        return { success: true, site: res.data };
+      }
+      return { success: false, error: res?.error || 'Failed to update site.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update site.' };
+    }
   };
 
-  const addProject = (projectData) => {
-    const nextNum = projects.length + 1;
-    const newId = `PRJ-${String(nextNum).padStart(3, '0')}`;
-    const newCode = projectData.code || `PRJ-${String(nextNum).padStart(3, '0')}`;
-
-    const newProject = {
-      id: newId,
-      code: newCode,
-      name: projectData.name,
-      client: projectData.client || 'Client N/A',
-      location: projectData.location,
-      type: projectData.type || 'Residential',
-      manager: projectData.manager || 'Sarah Jenkins',
-      startDate: projectData.startDate,
-      targetDate: projectData.expectedCompletion || projectData.targetDate,
-      budget: parseFloat(projectData.budget) || 0,
-      spent: 0,
-      progress: 0,
-      healthScore: 95,
-      status: projectData.status || 'Planning',
-      description: projectData.description || 'Newly initialized construction project.',
-      workersOnSite: 0,
-      daysRemaining: 180,
-      activeIssues: 0,
-      upcomingMilestones: 3,
-    };
-
-    setProjects((prev) => [newProject, ...prev]);
-
-    const newBlockA = { id: `BLK-${newId}-A`, projectId: newId, name: 'Block A', type: 'Main Structure' };
-    const newBlockB = { id: `BLK-${newId}-B`, projectId: newId, name: 'Block B', type: 'Auxiliary Building' };
-    setBlocks((prev) => [...prev, newBlockA, newBlockB]);
-
-    setLevels((prev) => [
-      ...prev,
-      { id: `LVL-${newId}-A1`, blockId: newBlockA.id, name: 'Ground Floor', order: 1, usage: 'Entry & Reception' },
-      { id: `LVL-${newId}-A2`, blockId: newBlockA.id, name: 'Level 1', order: 2, usage: 'Main Floor' },
-      { id: `LVL-${newId}-B1`, blockId: newBlockB.id, name: 'Ground Floor', order: 1, usage: 'Storage & Utility' },
-    ]);
-
-    setActivities((prev) => [
-      {
-        id: `ACT-${Date.now()}`,
-        projectId: newId,
-        timestamp: 'Just now',
-        actor: projectData.manager || 'Admin',
-        action: `created new project "${projectData.name}".`,
-        type: 'project_created',
-      },
-      ...prev,
-    ]);
-
-    enqueueSyncRef.current(() => apiClient.post('/projects', newProject));
-
-    return newProject;
+  const deleteSite = async (siteId) => {
+    try {
+      const res = await apiClient.delete(`/sites/${encodeURIComponent(siteId)}`);
+      if (res?.success) {
+        setSites((prev) => prev.filter((s) => s.id !== siteId));
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Failed to delete site.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to delete site.' };
+    }
   };
 
-  const updateProject = (projectId, updatedFields) => {
-    setProjects((prev) =>
-      prev.map((p) => {
-        if (p.id === projectId || p.code === projectId) {
-          return { ...p, ...updatedFields };
-        }
-        return p;
-      })
-    );
-
-    setActivities((prev) => [
-      {
-        id: `ACT-${Date.now()}`,
-        projectId,
-        timestamp: 'Just now',
-        actor: 'Project Manager',
-        action: 'updated project metadata.',
-        type: 'project_updated',
-      },
-      ...prev,
-    ]);
-
-    enqueueSyncRef.current(() => apiClient.put(`/projects/${encodeURIComponent(projectId)}`, updatedFields));
+  const addTask = async (taskData) => {
+    try {
+      const res = await apiClient.post('/projects/tasks', {
+        ...taskData,
+        projectId: taskData.projectId || selectedProjectId,
+      });
+      if (res?.success && res.data?.task) {
+        const { task, activity } = res.data;
+        setTasks((prev) => [task, ...prev]);
+        if (activity) setActivities((prev) => [activity, ...prev]);
+        return { success: true, task };
+      }
+      return { success: false, error: res?.error || 'Failed to create task.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to create task.' };
+    }
   };
 
-  const addTask = (taskData) => {
-    const newTask = {
-      id: `TSK-${Date.now()}`,
-      projectId: taskData.projectId || selectedProjectId,
-      blockId: taskData.blockId || '',
-      levelId: taskData.levelId || '',
-      phaseId: taskData.phaseId || '',
-      name: taskData.name,
-      location: taskData.location || `${taskData.blockName || 'Site'} • ${taskData.levelName || 'General'}`,
-      blockName: taskData.blockName || 'General Block',
-      levelName: taskData.levelName || 'General Level',
-      phaseName: taskData.phaseName || 'Construction',
-      supervisor: taskData.supervisor || 'David Miller',
-      priority: taskData.priority || 'Medium',
-      status: taskData.status || 'Not Started',
-      progress: taskData.status === 'Completed' ? 100 : taskData.progress || 0,
-      startDate: taskData.startDate || new Date().toISOString().split('T')[0],
-      dueDate: taskData.dueDate || new Date().toISOString().split('T')[0],
-      description: taskData.description || '',
-    };
-
-    setTasks((prev) => [newTask, ...prev]);
-
-    setActivities((prev) => [
-      {
-        id: `ACT-${Date.now()}`,
-        projectId: newTask.projectId,
-        timestamp: 'Just now',
-        actor: newTask.supervisor,
-        action: `created task "${newTask.name}".`,
-        type: 'task_created',
-      },
-      ...prev,
-    ]);
-
-    enqueueSyncRef.current(() => apiClient.post('/projects/tasks', newTask));
-
-    return newTask;
-  };
-
-  const updateTask = (taskId, updatedFields) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === taskId) {
-          return { ...t, ...updatedFields };
-        }
-        return t;
-      })
-    );
-
-    enqueueSyncRef.current(() => apiClient.put(`/projects/tasks/${encodeURIComponent(taskId)}`, updatedFields));
+  const updateTask = async (taskId, updatedFields) => {
+    try {
+      const res = await apiClient.put(`/projects/tasks/${encodeURIComponent(taskId)}`, updatedFields);
+      if (res?.success && res.data?.task) {
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? res.data.task : t)));
+        return { success: true, task: res.data.task };
+      }
+      return { success: false, error: res?.error || 'Failed to update task.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update task.' };
+    }
   };
 
   return (
     <ProjectContext.Provider
       value={{
         projects,
+        sites,
         blocks,
         levels,
         phases,
@@ -264,7 +304,9 @@ export const ProjectProvider = ({ children }) => {
         tasks,
         activities,
         selectedProjectId,
+        isLoading,
         setSelectedProjectId,
+        refreshProjects,
         getProjectById,
         getBlocksByProjectId,
         getLevelsByBlockId,
@@ -274,6 +316,11 @@ export const ProjectProvider = ({ children }) => {
         getActivitiesByProjectId,
         addProject,
         updateProject,
+        deleteProject,
+        assignSupervisorsToProject,
+        addSite,
+        updateSite,
+        deleteSite,
         addTask,
         updateTask,
       }}

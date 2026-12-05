@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
@@ -6,10 +6,14 @@ import { Textarea } from '../forms/Textarea';
 import { Button } from '../ui/Button';
 import { PROJECT_TYPES } from '../../mock/projectData';
 import { useToast } from '../../hooks/useToast';
+import { useAuth } from '../../hooks/useAuth';
+import { useLabour } from '../../hooks/useLabour';
 import { Building2, Calendar, DollarSign, User, MapPin, Briefcase } from 'lucide-react';
 
 export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
   const { addToast } = useToast();
+  const { user } = useAuth();
+  const { supervisors } = useLabour();
 
   const [formData, setFormData] = useState({
     name: '',
@@ -17,7 +21,8 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
     client: '',
     location: '',
     type: 'Residential',
-    manager: 'Sarah Jenkins',
+    manager: user?.name || '',
+    supervisorIds: [],
     startDate: '',
     expectedCompletion: '',
     budget: '',
@@ -26,6 +31,13 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
   });
 
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && user?.name && !formData.manager) {
+      setFormData((prev) => ({ ...prev, manager: user.name }));
+    }
+  }, [isOpen, user?.name, formData.manager]);
 
   const validate = () => {
     const newErrors = {};
@@ -44,7 +56,10 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
 
     if (!formData.expectedCompletion) {
       newErrors.expectedCompletion = 'Expected Completion Date is required';
-    } else if (formData.startDate && new Date(formData.expectedCompletion) <= new Date(formData.startDate)) {
+    } else if (
+      formData.startDate &&
+      new Date(formData.expectedCompletion) <= new Date(formData.startDate)
+    ) {
       newErrors.expectedCompletion = 'Completion date must be after start date';
     }
 
@@ -66,40 +81,62 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const toggleSupervisor = (supId) => {
+    setFormData((prev) => {
+      const current = prev.supervisorIds || [];
+      return {
+        ...prev,
+        supervisorIds: current.includes(supId)
+          ? current.filter((id) => id !== supId)
+          : [...current, supId],
+      };
+    });
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
-    const codeToUse = formData.code.trim() || `PRJ-${Math.floor(100 + Math.random() * 900)}`;
-
-    const created = onSubmitProject({
+    setIsSubmitting(true);
+    const res = await onSubmitProject({
       ...formData,
-      code: codeToUse,
+      manager: formData.manager.trim() || user?.name || '',
     });
+    setIsSubmitting(false);
 
-    addToast({
-      title: 'Project Created Successfully',
-      message: `"${formData.name}" (${codeToUse}) has been created in local project portfolio.`,
-      type: 'success',
-    });
+    if (res?.success) {
+      addToast({
+        title: 'Project Created Successfully',
+        message: `"${res.project.name}" (${res.project.code}) has been saved.`,
+        type: 'success',
+      });
 
-    // Reset Form
-    setFormData({
-      name: '',
-      code: '',
-      client: '',
-      location: '',
-      type: 'Residential',
-      manager: 'Sarah Jenkins',
-      startDate: '',
-      expectedCompletion: '',
-      budget: '',
-      description: '',
-      status: 'Planning',
-    });
-    setErrors({});
-    onClose();
+      setFormData({
+        name: '',
+        code: '',
+        client: '',
+        location: '',
+        type: 'Residential',
+        manager: user?.name || '',
+        supervisorIds: [],
+        startDate: '',
+        expectedCompletion: '',
+        budget: '',
+        description: '',
+        status: 'Planning',
+      });
+      setErrors({});
+      onClose();
+    } else {
+      addToast({
+        title: 'Project Creation Failed',
+        message: res?.error || 'Could not create project.',
+        type: 'danger',
+      });
+    }
   };
+
+  const activeSupervisors = supervisors.filter((s) => s.status === 'Active');
 
   return (
     <Modal
@@ -113,7 +150,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleSubmit}>
+          <Button variant="primary" onClick={handleSubmit} isLoading={isSubmitting}>
             Create Project
           </Button>
         </>
@@ -124,7 +161,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
           <Input
             label="Project Name"
             name="name"
-            placeholder="e.g. Sunrise Heights"
+            placeholder="e.g. Horizon Business Park"
             value={formData.name}
             onChange={handleChange}
             error={errors.name}
@@ -135,7 +172,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
           <Input
             label="Project Code"
             name="code"
-            placeholder="e.g. SH-2026-001 (auto-generated if empty)"
+            placeholder="Auto-generated if empty"
             value={formData.code}
             onChange={handleChange}
             error={errors.code}
@@ -178,7 +215,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
           <Input
             label="Project Manager"
             name="manager"
-            placeholder="e.g. Sarah Jenkins"
+            placeholder={user?.name || 'Project Manager Name'}
             value={formData.manager}
             onChange={handleChange}
             leftIcon={User}
@@ -219,9 +256,35 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
             error={errors.budget}
             required
             leftIcon={DollarSign}
-            helperText="Enter budget in ₹ Lakhs (e.g. 50 for 50L, 280 for 2.8Cr)"
+            helperText="Enter budget in ₹ Lakhs"
           />
         </div>
+
+        {activeSupervisors.length > 0 && (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Assign Supervisors (Optional)
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-28 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+              {activeSupervisors.map((sup) => (
+                <label
+                  key={sup.id}
+                  className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={(formData.supervisorIds || []).includes(sup.id)}
+                    onChange={() => toggleSupervisor(sup.id)}
+                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span className="truncate font-medium">
+                    {sup.name} ({sup.specialization})
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
 
         <Textarea
           label="Project Description"

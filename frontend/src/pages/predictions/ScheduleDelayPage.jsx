@@ -15,7 +15,7 @@ export const ScheduleDelayPage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-600 uppercase tracking-wider mb-1">
           <Calendar className="w-4 h-4 text-amber-500" />
-          <span>Schedule Variance & Slip Forecasting • Phase 9</span>
+          <span>Schedule Variance & Slip Forecasting</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Schedule Delay Risk Prediction
@@ -89,7 +89,7 @@ export const ScheduleDelayPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
             <span className="font-bold text-slate-900 text-xs block uppercase tracking-wider font-mono">
-              Primary Delay Signals:
+              Primary Delay Factors:
             </span>
             <ul className="space-y-1.5 text-slate-700">
               <li className="flex items-center justify-between py-1 border-b border-slate-200">

@@ -11,13 +11,12 @@ import { HardHat, Sparkles, Layers, Info, CheckCircle2 } from 'lucide-react';
 import { STATUS_TYPES } from '../../constants/status';
 
 /**
- * Reusable Phase 0 Placeholder Page Renderer displaying design token components
+ * Reusable Module Summary Page Renderer
  */
 export const PlaceholderPage = ({
   title,
   subtitle,
   tabs,
-  phase = 'Phase 1',
   metrics = [],
   tableColumns,
   tableData = [],
@@ -29,7 +28,7 @@ export const PlaceholderPage = ({
         title={title}
         subtitle={subtitle}
         action={action}
-        badgeText={`Phase 0 Architecture Ready`}
+        badgeText="Operations Module"
         badgeVariant="amber"
       />
 
@@ -49,13 +48,13 @@ export const PlaceholderPage = ({
         {tableColumns && tableData.length > 0 ? (
           <Card
             header={`${title} Overview Matrix`}
-            subtitle="Standardized Phase 0 data grid component demonstration"
+            subtitle="Structured operational records"
           >
             <Table columns={tableColumns} data={tableData} striped />
           </Card>
         ) : null}
 
-        {/* Phase 0 Status Banner */}
+        {/* Status Banner */}
         <Card className="border-amber-500/30 bg-amber-50/30">
           <div className="flex items-start gap-3.5">
             <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-700 border border-amber-500/20 shrink-0">
@@ -64,14 +63,14 @@ export const PlaceholderPage = ({
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900">
-                  {title} Module Foundation Established
+                  {title} Workspace
                 </h4>
                 <Badge variant="amber" size="sm">
-                  Coming in {phase}
+                  Active Module
                 </Badge>
               </div>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                The frontend routing structure, role permissions, layout boundaries, and design tokens for {title} are fully configured. Business logic and backend API endpoints will be wired up during {phase}.
+                Manage {title?.toLowerCase()} workflows from the primary BuildOps navigation modules.
               </p>
             </div>
           </div>

@@ -30,7 +30,7 @@ export const CalculationModal = ({ onClose }) => {
           <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-start gap-2.5 text-amber-900 text-xs">
             <HelpCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <p>
-              BuildOps Analytics uses <strong>100% deterministic, explainable rule-based metrics</strong> derived strictly from live operational contexts (Projects, Materials, Labour, Procurement, Site Operations). No black-box machine learning or synthetic estimates are used in Phase 8.
+              BuildOps Analytics uses <strong>100% deterministic, explainable rule-based metrics</strong> derived strictly from live operational contexts (Projects, Materials, Labour, Procurement, Site Operations). No black-box machine learning or synthetic estimates are used.
             </p>
           </div>
 

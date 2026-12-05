@@ -9,9 +9,11 @@ import { MilestoneTimeline } from '../../components/projects/MilestoneTimeline';
 import { ProjectPhaseProgress } from '../../components/projects/ProjectPhaseProgress';
 import { TaskTable } from '../../components/projects/TaskTable';
 import { CreateTaskModal } from '../../components/projects/CreateTaskModal';
+import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { useProjects } from '../../hooks/useProjects';
-import { useRole } from '../../hooks/useRole';
-import { ROLES } from '../../constants/roles';
+import { useLabour } from '../../hooks/useLabour';
+import { useSiteOperations } from '../../hooks/useSiteOperations';
+import { useToast } from '../../hooks/useToast';
 import { formatLakhs } from '../../utils/formatters';
 import {
   Building2,
@@ -26,14 +28,13 @@ import {
   Clock,
   Edit,
   ArrowLeft,
-  ShieldAlert,
-  AlertTriangle,
   Plus,
+  Trash2,
 } from 'lucide-react';
 
 export const ProjectDetailPage = () => {
   const { id, projectId } = useParams();
-  const currentId = projectId || id || 'PRJ-001';
+  const currentId = projectId || id;
   const navigate = useNavigate();
 
   const {
@@ -44,16 +45,15 @@ export const ProjectDetailPage = () => {
     getMilestonesByProjectId,
     getTasksByProjectId,
     getActivitiesByProjectId,
+    deleteProject,
   } = useProjects();
-
-  const { role } = useRole();
-  const isAdmin = role === ROLES.ADMIN;
-  const isSupervisor = role === ROLES.SUPERVISOR || isAdmin;
+  const { supervisors } = useLabour();
+  const { siteIssues } = useSiteOperations();
+  const { addToast } = useToast();
 
   const project = getProjectById(currentId);
   const blocks = getBlocksByProjectId(project?.id || currentId);
   
-  // Aggregate levels for all blocks of this project
   const levels = blocks.flatMap((b) => getLevelsByBlockId(b.id));
   const phases = getPhasesByProjectId(project?.id || currentId);
   const milestones = getMilestonesByProjectId(project?.id || currentId);
@@ -62,6 +62,19 @@ export const ProjectDetailPage = () => {
 
   const [activeTab, setActiveTab] = useState('overview');
   const [isCreateTaskModalOpen, setIsCreateTaskModalOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+
+  const handleDeleteProject = async () => {
+    if (!project) return;
+    const res = await deleteProject(project.id);
+    if (res.success) {
+      addToast({ title: 'Project Deleted', message: `"${project.name}" removed.`, type: 'info' });
+      navigate('/projects', { replace: true });
+    } else {
+      addToast({ title: 'Delete Failed', message: res.error || 'Could not delete project.', type: 'danger' });
+    }
+    setIsDeleteOpen(false);
+  };
 
   if (!project) {
     return (
@@ -143,26 +156,31 @@ export const ProjectDetailPage = () => {
           </div>
 
           {/* Header Action Controls */}
-          <div className="flex items-center gap-3 shrink-0">
-            {isSupervisor && (
-              <Button
-                variant="outline"
-                leftIcon={Plus}
-                onClick={() => setIsCreateTaskModalOpen(true)}
-              >
-                Create Task
-              </Button>
-            )}
+          <div className="flex items-center gap-3 shrink-0 flex-wrap">
+            <Button
+              variant="outline"
+              leftIcon={Plus}
+              onClick={() => setIsCreateTaskModalOpen(true)}
+            >
+              Create Task
+            </Button>
 
-            {isAdmin && (
-              <Button
-                variant="primary"
-                leftIcon={Edit}
-                onClick={() => navigate(`/projects/${project.id}/edit`)}
-              >
-                Edit Project
-              </Button>
-            )}
+            <Button
+              variant="primary"
+              leftIcon={Edit}
+              onClick={() => navigate(`/projects/${project.id}/edit`)}
+            >
+              Edit Project
+            </Button>
+
+            <Button
+              variant="ghost"
+              leftIcon={Trash2}
+              onClick={() => setIsDeleteOpen(true)}
+              className="text-red-600 hover:bg-red-50"
+            >
+              Delete
+            </Button>
           </div>
         </div>
 
@@ -298,19 +316,19 @@ export const ProjectDetailPage = () => {
                   Budget Utilization
                 </span>
                 <Badge variant="info" size="sm">
-                  85% Spent
+                  {project.budget > 0 ? Math.round(((project.spent || 0) / project.budget) * 100) : 0}% Spent
                 </Badge>
               </div>
               <div className="my-3">
                 <div className="text-3xl font-extrabold text-slate-900">
-                  {formatLakhs(project.spent || 42.5)}
+                  {formatLakhs(project.spent || 0)}
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Total Allocation: <strong className="text-slate-800">{formatLakhs(project.budget)}</strong>
+                  Total Allocation: <strong className="text-slate-800">{formatLakhs(project.budget || 0)}</strong>
                 </p>
               </div>
               <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-2">
-                Remaining: {formatLakhs(project.budget - (project.spent || 42.5))}
+                Remaining: {formatLakhs(Math.max(0, (project.budget || 0) - (project.spent || 0)))}
               </p>
             </div>
 
@@ -319,10 +337,10 @@ export const ProjectDetailPage = () => {
                 Days Remaining
               </span>
               <div className="text-3xl font-extrabold text-slate-900 my-2">
-                {project.daysRemaining || 47} <span className="text-sm text-slate-500 font-normal">Days</span>
+                {project.daysRemaining ?? 0} <span className="text-sm text-slate-500 font-normal">Days</span>
               </div>
               <p className="text-xs text-slate-600 font-medium">
-                Target Finish: <strong className="text-slate-900">{project.targetDate}</strong>
+                Target Finish: <strong className="text-slate-900">{project.targetDate || 'TBD'}</strong>
               </p>
             </div>
 
@@ -331,19 +349,23 @@ export const ProjectDetailPage = () => {
                 Active Site Issues
               </span>
               <div className="text-3xl font-extrabold text-red-600 my-2">
-                {project.activeIssues || 3} <span className="text-xs text-slate-400 font-normal">Open</span>
+                {siteIssues.filter((i) => i.projectId === project.id && i.status !== 'Closed' && i.status !== 'Resolved').length}{' '}
+                <span className="text-xs text-slate-400 font-normal">Open</span>
               </div>
-              <p className="text-xs text-slate-500">Logistics & material stock reorder flags</p>
+              <p className="text-xs text-slate-500">Open operational issues on this project</p>
             </div>
 
             <div className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                Upcoming Milestones
+                Assigned Supervisors
               </span>
               <div className="text-3xl font-extrabold text-amber-600 my-2">
-                {project.upcomingMilestones || 4} <span className="text-xs text-slate-400 font-normal">Targets</span>
+                {(project.supervisorIds || []).length}{' '}
+                <span className="text-xs text-slate-400 font-normal">Assigned</span>
               </div>
-              <p className="text-xs text-slate-500">Contractual deliverables due next</p>
+              <p className="text-xs text-slate-500 truncate">
+                {supervisors.filter((s) => (project.supervisorIds || []).includes(s.id)).map((s) => s.name).join(', ') || 'No supervisors assigned'}
+              </p>
             </div>
           </div>
 
@@ -382,7 +404,7 @@ export const ProjectDetailPage = () => {
           <TaskTable
             tasks={tasks}
             onCreateTask={() => setIsCreateTaskModalOpen(true)}
-            canCreateTask={isSupervisor}
+            canCreateTask={true}
             title={`Tasks for ${project.name}`}
             subtitle="View, filter and assign tasks across blocks, floors, and construction phases."
           />
@@ -398,16 +420,14 @@ export const ProjectDetailPage = () => {
                 <Info className="w-5 h-5 text-amber-600" />
                 <h3 className="text-base font-bold text-slate-900">Project Information & Specifications</h3>
               </div>
-              {isAdmin && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={Edit}
-                  onClick={() => navigate(`/projects/${project.id}/edit`)}
-                >
-                  Edit Project Information
-                </Button>
-              )}
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={Edit}
+                onClick={() => navigate(`/projects/${project.id}/edit`)}
+              >
+                Edit Project Information
+              </Button>
             </div>
           }
         >
@@ -540,6 +560,16 @@ export const ProjectDetailPage = () => {
         isOpen={isCreateTaskModalOpen}
         onClose={() => setIsCreateTaskModalOpen(false)}
         defaultProjectId={project.id}
+      />
+
+      <ConfirmationDialog
+        isOpen={isDeleteOpen}
+        onClose={() => setIsDeleteOpen(false)}
+        onConfirm={handleDeleteProject}
+        title="Delete Project"
+        message={`Are you sure you want to delete "${project.name}"? This action cannot be undone.`}
+        confirmLabel="Delete Project"
+        variant="danger"
       />
     </div>
   );

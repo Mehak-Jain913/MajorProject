@@ -14,7 +14,7 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
   const { materials } = useMaterials();
   const { createPurchaseRequest } = useProcurement();
 
-  const [projectId, setProjectId] = useState(projects[0]?.id || 'PRJ-001');
+  const [projectId, setProjectId] = useState(projects[0]?.id || '');
   const [blockId, setBlockId] = useState('');
   const [levelId, setLevelId] = useState('');
   const [taskId, setTaskId] = useState('');
@@ -36,6 +36,11 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
     (t) => t.projectId === projectId && (!blockId || t.blockId === blockId)
   );
 
+  useEffect(() => {
+    if (!projectId && projects[0]?.id) setProjectId(projects[0].id);
+    if (!materialId && materials[0]?.id) setMaterialId(materials[0].id);
+  }, [projects, materials, projectId, materialId]);
+
   // Auto set unit when material changes
   useEffect(() => {
     if (materialId) {
@@ -46,7 +51,7 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
     }
   }, [materialId, materials]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
 
@@ -66,9 +71,9 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
     const selectedTask = tasks.find((t) => t.id === taskId);
     const selectedMat = materials.find((m) => m.id === materialId);
 
-    const result = createPurchaseRequest({
+    const result = await createPurchaseRequest({
       projectId,
-      projectName: selectedProj?.name || 'Sunrise Heights',
+      projectName: selectedProj?.name || '',
       blockId,
       blockName: selectedBlock?.name || '',
       levelId,
@@ -85,14 +90,14 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
       notes,
     });
 
-    if (result.success) {
+    if (result?.success) {
       onClose();
       // Reset form
       setQuantity('');
       setReason('');
       setNotes('');
       setErrors({});
-    } else if (result.error) {
+    } else if (result?.error) {
       setErrors({ form: result.error });
     }
   };

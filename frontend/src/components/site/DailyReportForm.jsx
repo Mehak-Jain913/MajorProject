@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Input } from '../forms/Input';
@@ -10,11 +10,13 @@ import { useLabour } from '../../hooks/useLabour';
 import { useProcurement } from '../../hooks/useProcurement';
 import { useSiteOperations } from '../../hooks/useSiteOperations';
 import { useRole } from '../../hooks/useRole';
+import { useAuth } from '../../hooks/useAuth';
 import { WEATHER_CONDITIONS } from '../../mock/siteOperationsData';
 import { FileText, CheckCircle2, Save, Send, ShieldCheck, Users, Package, Truck, Wrench } from 'lucide-react';
 
 export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
   const { isRole } = useRole();
+  const { user } = useAuth();
   const { projects } = useProjects();
   const { consumption } = useMaterials();
   const { attendance } = useLabour();
@@ -23,49 +25,59 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
 
   const isAdmin = isRole(['ADMIN']);
 
-  const [projectId, setProjectId] = useState(initialReport?.projectId || projects[0]?.id || 'PRJ-001');
+  const [projectId, setProjectId] = useState(initialReport?.projectId || projects[0]?.id || '');
   const [date, setDate] = useState(initialReport?.date || new Date().toISOString().split('T')[0]);
-  const [supervisorName, setSupervisorName] = useState(initialReport?.supervisorName || 'David Miller');
-  const [weather, setWeather] = useState(initialReport?.weather || 'Partly Cloudy');
+  const [supervisorName, setSupervisorName] = useState(initialReport?.supervisorName || user?.name || '');
+  const [weather, setWeather] = useState(initialReport?.weather || 'Clear');
   const [siteStatus, setSiteStatus] = useState(initialReport?.siteStatus || 'Operational');
-  const [workforcePresent, setWorkforcePresent] = useState(initialReport?.workforcePresent?.toString() || '103');
-  const [workforceRequired, setWorkforceRequired] = useState(initialReport?.workforceRequired?.toString() || '118');
-  const [majorActivities, setMajorActivities] = useState(initialReport?.majorActivities || 'Level 4 structural slab concrete pour, Level 3 brickwork, and plumbing line inspections.');
-  const [completedWork, setCompletedWork] = useState(initialReport?.completedWork || '820 sq.ft. slab poured, 1100 sq.ft. masonry finished.');
-  const [equipmentUsed, setEquipmentUsed] = useState(initialReport?.equipmentUsed || 'Concrete Boom Pump P-02, Tower Crane #1, Batching Plant');
-  const [safetySummary, setSafetySummary] = useState(initialReport?.safetySummary || '1 TBT conducted; 1 PPE harness violation corrected on Level 4.');
-  const [overallProgress, setOverallProgress] = useState(initialReport?.overallProgress?.toString() || '68');
-  const [remarks, setRemarks] = useState(initialReport?.remarks || 'Concrete pouring velocity on track for Level 4 slab section.');
-  const [tomorrowPlan, setTomorrowPlan] = useState(initialReport?.tomorrowPlan || 'Complete remaining 380 sq.ft. Level 4 slab pour and start Level 2 electrical conduit chasing.');
+  const [workforcePresent, setWorkforcePresent] = useState(initialReport?.workforcePresent?.toString() || '0');
+  const [workforceRequired, setWorkforceRequired] = useState(initialReport?.workforceRequired?.toString() || '0');
+  const [majorActivities, setMajorActivities] = useState(initialReport?.majorActivities || '');
+  const [completedWork, setCompletedWork] = useState(initialReport?.completedWork || '');
+  const [equipmentUsed, setEquipmentUsed] = useState(initialReport?.equipmentUsed || '');
+  const [safetySummary, setSafetySummary] = useState(initialReport?.safetySummary || '');
+  const [overallProgress, setOverallProgress] = useState(initialReport?.overallProgress?.toString() || '0');
+  const [remarks, setRemarks] = useState(initialReport?.remarks || '');
+  const [tomorrowPlan, setTomorrowPlan] = useState(initialReport?.tomorrowPlan || '');
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (!projectId && projects[0]?.id) setProjectId(projects[0].id);
+    if (!supervisorName && user?.name) setSupervisorName(user.name);
+  }, [projects, user, projectId, supervisorName]);
+
+  const projectAttendance = attendance.filter((a) => !projectId || a.projectId === projectId);
+  const totalOtHours = projectAttendance.reduce((sum, a) => sum + (parseFloat(a.overtimeHours) || 0), 0);
+  const projectConsumption = consumption.filter((c) => !projectId || c.projectId === projectId).slice(0, 5);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!projectId) return;
     const proj = projects.find((p) => p.id === projectId);
 
-    const res = createDailyReport({
+    const res = await createDailyReport({
       projectId,
-      projectName: proj?.name || 'Sunrise Heights',
+      projectName: proj?.name || '',
       date,
       supervisorName,
       weather,
       siteStatus,
-      workforcePresent: parseInt(workforcePresent) || 103,
-      workforceRequired: parseInt(workforceRequired) || 118,
+      workforcePresent: parseInt(workforcePresent, 10) || 0,
+      workforceRequired: parseInt(workforceRequired, 10) || 0,
       majorActivities,
       completedWork,
       equipmentUsed,
       safetySummary,
-      overallProgress: parseInt(overallProgress) || 68,
+      overallProgress: parseInt(overallProgress, 10) || 0,
       remarks,
       tomorrowPlan,
-      materialConsumption: [
-        { name: 'Cement (OPC 53)', quantity: 180, unit: 'Bags' },
-        { name: 'Steel (16mm TMT)', quantity: 2.4, unit: 'Tonnes' },
-        { name: 'Coarse Sand', quantity: 18, unit: 'Tonnes' },
-      ],
+      materialConsumption: projectConsumption.map((c) => ({
+        name: c.materialName || 'Material',
+        quantity: c.quantity || 0,
+        unit: c.unit || '',
+      })),
     });
 
-    if (res.success && onSuccess) {
+    if (res?.success && onSuccess) {
       onSuccess();
     }
   };
@@ -159,7 +171,7 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
 
           <div className="p-3 bg-slate-950 rounded-xl border border-slate-800">
             <span className="text-slate-400 text-[10px] uppercase block">Logged OT Hours</span>
-            <span className="text-amber-400 font-bold text-base">42.5 hrs Total</span>
+            <span className="text-amber-400 font-bold text-base">{totalOtHours} hrs Total</span>
           </div>
         </div>
       </Card>
@@ -204,9 +216,15 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
           <div className="space-y-3">
             <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1 font-mono text-[11px]">
               <span className="text-slate-400 text-[10px] font-sans font-bold uppercase block">Material Consumption Log</span>
-              <div className="text-amber-400 font-bold">● Cement OPC 53: 180 Bags</div>
-              <div className="text-white">● Steel 16mm Rebar: 2.4 Tonnes</div>
-              <div className="text-white">● Coarse Sand: 18 Tonnes</div>
+              {projectConsumption.length > 0 ? (
+                projectConsumption.map((item, idx) => (
+                  <div key={item.id || idx} className="text-white">
+                    ● {item.materialName}: {item.quantity} {item.unit}
+                  </div>
+                ))
+              ) : (
+                <div className="text-slate-500 font-sans">No material consumption logged for this project yet.</div>
+              )}
             </div>
 
             <div>

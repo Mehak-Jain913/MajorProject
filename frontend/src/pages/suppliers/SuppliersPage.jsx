@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useProcurement } from '../../hooks/useProcurement';
+import { useProjects } from '../../hooks/useProjects';
 import { MetricCard } from '../../components/ui/MetricCard';
 import { SupplierTable } from '../../components/procurement/SupplierTable';
 import { SupplierPerformanceCard } from '../../components/procurement/SupplierPerformanceCard';
@@ -16,18 +17,18 @@ import {
   AlertTriangle,
   Plus,
   BarChart3,
-  ListFilter
+  ListFilter,
 } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 
 export const SuppliersPage = () => {
   const { suppliers, deliveries, addSupplier } = useProcurement();
+  const { projects } = useProjects();
   const location = useLocation();
 
-  // If URL is /suppliers/performance, default to performance tab
-  const [activeTab, setActiveTab] = useState(() => {
-    return location.pathname.includes('/performance') ? 'performance' : 'directory';
-  });
+  const [activeTab, setActiveTab] = useState(() =>
+    location.pathname.includes('/performance') ? 'performance' : 'directory'
+  );
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState('');
@@ -35,65 +36,92 @@ export const SuppliersPage = () => {
   const [newContact, setNewContact] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
+  const [newAddress, setNewAddress] = useState('');
   const [newGST, setNewGST] = useState('');
+  const [selectedProjectIds, setSelectedProjectIds] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Metrics calculations
   const totalSuppliers = suppliers.length;
-  const activeSuppliers = suppliers.filter((s) => s.status === 'Active' || s.status === 'Preferred').length;
-  const totalOrdersMonth = suppliers.reduce((acc, s) => acc + s.totalOrders, 0);
-  const totalProcurementVal = suppliers.reduce((acc, s) => acc + s.totalProcurementValue, 0);
-  const pendingDeliveriesCount = deliveries.filter((d) => d.status === 'Dispatched' || d.status === 'Scheduled' || d.status === 'In Transit').length;
+  const activeSuppliers = suppliers.filter(
+    (s) => s.status === 'Active' || s.status === 'Preferred'
+  ).length;
+  const totalOrdersMonth = suppliers.reduce((acc, s) => acc + (s.totalOrders || 0), 0);
+  const totalProcurementVal = suppliers.reduce(
+    (acc, s) => acc + (s.totalProcurementValue || 0),
+    0
+  );
+  const pendingDeliveriesCount = deliveries.filter(
+    (d) => d.status === 'Dispatched' || d.status === 'Scheduled' || d.status === 'In Transit'
+  ).length;
   const delayedDeliveriesCount = deliveries.filter((d) => d.status === 'Delayed').length;
 
   const formatCurrency = (val) => {
     if (val >= 10000000) return `₹${(val / 10000000).toFixed(2)} Cr`;
     if (val >= 100000) return `₹${(val / 100000).toFixed(2)} L`;
-    return `₹${val.toLocaleString('en-IN')}`;
+    return `₹${(val || 0).toLocaleString('en-IN')}`;
   };
 
-  const handleCreateSupplier = (e) => {
-    e.preventDefault();
-    if (!newSupplierName) return;
+  const toggleProject = (projectId) => {
+    setSelectedProjectIds((prev) =>
+      prev.includes(projectId) ? prev.filter((id) => id !== projectId) : [...prev, projectId]
+    );
+  };
 
-    addSupplier({
-      name: newSupplierName,
+  const handleCreateSupplier = async (e) => {
+    e.preventDefault();
+    if (!newSupplierName.trim()) return;
+
+    setIsSubmitting(true);
+    const res = await addSupplier({
+      name: newSupplierName.trim(),
       category: newCategory,
-      contactPerson: newContact,
-      phone: newPhone,
-      email: newEmail,
-      gstNumber: newGST,
+      contactPerson: newContact.trim(),
+      phone: newPhone.trim(),
+      email: newEmail.trim(),
+      address: newAddress.trim(),
+      gstNumber: newGST.trim(),
+      projectIds: selectedProjectIds,
       status: 'Active',
     });
+    setIsSubmitting(false);
 
-    setIsAddModalOpen(false);
-    setNewSupplierName('');
-    setNewContact('');
-    setNewPhone('');
-    setNewEmail('');
-    setNewGST('');
+    if (res?.success) {
+      setIsAddModalOpen(false);
+      setNewSupplierName('');
+      setNewContact('');
+      setNewPhone('');
+      setNewEmail('');
+      setNewAddress('');
+      setNewGST('');
+      setSelectedProjectIds([]);
+    }
   };
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Header & Quick Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      {/* Header */}
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <Truck className="w-6 h-6 text-amber-400" />
-            Supplier Directory & SLA Performance
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <Truck className="w-6 h-6 text-amber-600" />
+            Supplier Directory & Performance
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
-            Construction material vendors, SLA delivery metrics, quality audit scores, and active PO management.
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Construction material vendors, project associations, delivery metrics, and PO management.
           </p>
         </div>
 
-        <Button variant="amber" onClick={() => setIsAddModalOpen(true)} className="gap-2 shrink-0">
+        <Button
+          variant="secondary"
+          onClick={() => setIsAddModalOpen(true)}
+          className="gap-2 shrink-0"
+        >
           <Plus className="w-4 h-4" />
           <span>Register New Supplier</span>
         </Button>
       </div>
 
-      {/* KPI Cards (Section 7) */}
+      {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
         <MetricCard
           title="Total Suppliers"
@@ -109,16 +137,16 @@ export const SuppliersPage = () => {
           badgeVariant="emerald"
         />
         <MetricCard
-          title="Orders This Month"
+          title="Total Orders"
           value={totalOrdersMonth}
           icon={Package}
-          subtitle="Total PO Volume"
+          subtitle="PO Volume"
         />
         <MetricCard
           title="Procurement Value"
           value={formatCurrency(totalProcurementVal)}
           icon={DollarSign}
-          subtitle="Lifetime Spend"
+          subtitle="Total Spend"
         />
         <MetricCard
           title="Pending Deliveries"
@@ -131,19 +159,19 @@ export const SuppliersPage = () => {
           title="Delayed Deliveries"
           value={delayedDeliveriesCount}
           icon={AlertTriangle}
-          badgeText={delayedDeliveriesCount > 0 ? "Action Req" : "On Track"}
-          badgeVariant={delayedDeliveriesCount > 0 ? "danger" : "emerald"}
+          badgeText={delayedDeliveriesCount > 0 ? 'Action Req' : 'On Track'}
+          badgeVariant={delayedDeliveriesCount > 0 ? 'danger' : 'emerald'}
         />
       </div>
 
       {/* View Switcher Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-800">
+      <div className="flex items-center gap-2 border-b border-slate-200">
         <button
           onClick={() => setActiveTab('directory')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-colors border-b-2 ${
             activeTab === 'directory'
-              ? 'border-amber-500 text-amber-400 bg-amber-500/10'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-amber-500 text-amber-700 bg-amber-50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           <ListFilter className="w-4 h-4" />
@@ -154,8 +182,8 @@ export const SuppliersPage = () => {
           onClick={() => setActiveTab('performance')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold transition-colors border-b-2 ${
             activeTab === 'performance'
-              ? 'border-amber-500 text-amber-400 bg-amber-500/10'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-amber-500 text-amber-700 bg-amber-50'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
           <BarChart3 className="w-4 h-4" />
@@ -163,23 +191,33 @@ export const SuppliersPage = () => {
         </button>
       </div>
 
-      {/* Directory Tab */}
       {activeTab === 'directory' && <SupplierTable suppliers={suppliers} />}
 
-      {/* Performance Tab (Section 28) */}
       {activeTab === 'performance' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {suppliers.map((supplier) => (
-            <SupplierPerformanceCard key={supplier.id} supplier={supplier} />
-          ))}
+          {suppliers.length === 0 ? (
+            <p className="col-span-full text-center text-xs text-slate-400 py-8">
+              No suppliers registered yet.
+            </p>
+          ) : (
+            suppliers.map((supplier) => (
+              <SupplierPerformanceCard key={supplier.id} supplier={supplier} />
+            ))
+          )}
         </div>
       )}
 
       {/* Add Supplier Modal */}
-      <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Register Construction Vendor">
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title="Register Construction Supplier"
+      >
         <form onSubmit={handleCreateSupplier} className="space-y-4 text-xs">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Company / Vendor Name *</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              Company / Vendor Name *
+            </label>
             <Input
               value={newSupplierName}
               onChange={(e) => setNewSupplierName(e.target.value)}
@@ -189,7 +227,9 @@ export const SuppliersPage = () => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Primary Material Category *</label>
+            <label className="block text-slate-700 font-semibold mb-1">
+              Primary Material Category *
+            </label>
             <Select
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
@@ -199,7 +239,9 @@ export const SuppliersPage = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Contact Representative</label>
+              <label className="block text-slate-700 font-semibold mb-1">
+                Contact Representative
+              </label>
               <Input
                 value={newContact}
                 onChange={(e) => setNewContact(e.target.value)}
@@ -207,7 +249,7 @@ export const SuppliersPage = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Phone Number</label>
+              <label className="block text-slate-700 font-semibold mb-1">Phone Number</label>
               <Input
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
@@ -218,7 +260,7 @@ export const SuppliersPage = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+              <label className="block text-slate-700 font-semibold mb-1">Email Address</label>
               <Input
                 type="email"
                 value={newEmail}
@@ -227,7 +269,7 @@ export const SuppliersPage = () => {
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">GST Registration #</label>
+              <label className="block text-slate-700 font-semibold mb-1">GST Registration #</label>
               <Input
                 value={newGST}
                 onChange={(e) => setNewGST(e.target.value)}
@@ -236,11 +278,41 @@ export const SuppliersPage = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <div>
+            <label className="block text-slate-700 font-semibold mb-1">Address</label>
+            <Input
+              value={newAddress}
+              onChange={(e) => setNewAddress(e.target.value)}
+              placeholder="Industrial Area, Phase II"
+            />
+          </div>
+
+          {projects.length > 0 && (
+            <div>
+              <label className="block text-slate-700 font-semibold mb-1.5">
+                Associate with Projects
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-28 overflow-y-auto p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                {projects.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={selectedProjectIds.includes(p.id)}
+                      onChange={() => toggleProject(p.id)}
+                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    />
+                    <span className="truncate font-medium">{p.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
             <Button variant="ghost" type="button" onClick={() => setIsAddModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="amber" type="submit">
+            <Button variant="secondary" type="submit" isLoading={isSubmitting}>
               Register Vendor
             </Button>
           </div>

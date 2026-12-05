@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, requireProjectManager } from '../middleware/authMiddleware.js';
 import {
   getSiteOperationsBootstrap,
   createDailyReport,
@@ -16,7 +16,7 @@ import {
 
 const router = Router();
 
-router.use(protect);
+router.use(protect, requireProjectManager);
 
 router.get('/bootstrap', getSiteOperationsBootstrap);
 router.post('/daily-reports', createDailyReport);

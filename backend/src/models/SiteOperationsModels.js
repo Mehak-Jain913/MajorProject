@@ -4,8 +4,9 @@ import { createSchemaOptions } from './schemaOptions.js';
 const dailyReportSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     reportNumber: { type: String, required: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    projectId: { type: String, default: '', index: true },
     status: { type: String, default: 'Submitted' },
   },
   createSchemaOptions()
@@ -14,7 +15,8 @@ const dailyReportSchema = new mongoose.Schema(
 const workProgressSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    managerId: { type: String, required: true, index: true },
+    projectId: { type: String, default: '', index: true },
     taskId: { type: String, default: '', index: true },
     date: { type: String, default: '' },
     status: { type: String, default: 'In Progress' },
@@ -25,8 +27,9 @@ const workProgressSchema = new mongoose.Schema(
 const siteIssueSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     issueCode: { type: String, required: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    projectId: { type: String, default: '', index: true },
     status: { type: String, default: 'Open' },
   },
   createSchemaOptions()
@@ -35,8 +38,9 @@ const siteIssueSchema = new mongoose.Schema(
 const safetyIncidentSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     incidentCode: { type: String, required: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    projectId: { type: String, default: '', index: true },
     status: { type: String, default: 'Open' },
   },
   createSchemaOptions()
@@ -45,7 +49,8 @@ const safetyIncidentSchema = new mongoose.Schema(
 const siteActivitySchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    managerId: { type: String, required: true, index: true },
+    projectId: { type: String, default: '', index: true },
   },
   createSchemaOptions()
 );
@@ -53,7 +58,8 @@ const siteActivitySchema = new mongoose.Schema(
 const siteEvidenceSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    managerId: { type: String, required: true, index: true },
+    projectId: { type: String, default: '', index: true },
   },
   createSchemaOptions()
 );
@@ -61,7 +67,8 @@ const siteEvidenceSchema = new mongoose.Schema(
 const tomorrowPlanSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    managerId: { type: String, required: true, index: true },
+    projectId: { type: String, default: '', index: true },
   },
   createSchemaOptions()
 );
@@ -69,6 +76,7 @@ const tomorrowPlanSchema = new mongoose.Schema(
 const siteAlertSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     severity: { type: String, default: 'warning' },
   },
   createSchemaOptions()

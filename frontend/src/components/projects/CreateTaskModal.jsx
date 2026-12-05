@@ -5,14 +5,16 @@ import { Select } from '../forms/Select';
 import { Textarea } from '../forms/Textarea';
 import { Button } from '../ui/Button';
 import { useProjects } from '../../hooks/useProjects';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { CheckSquare, Calendar, User, Building2, Layers } from 'lucide-react';
 
 export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
   const { projects, blocks, levels, phases, addTask } = useProjects();
+  const { user } = useAuth();
   const { addToast } = useToast();
 
-  const activeProjectId = defaultProjectId || projects[0]?.id || 'PRJ-001';
+  const activeProjectId = defaultProjectId || projects[0]?.id || '';
 
   const [formData, setFormData] = useState({
     projectId: activeProjectId,
@@ -21,7 +23,7 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
     phaseId: '',
     name: '',
     description: '',
-    supervisor: 'David Miller',
+    supervisor: user?.name || '',
     priority: 'Medium',
     status: 'In Progress',
     startDate: new Date().toISOString().split('T')[0],
@@ -32,10 +34,12 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
-    if (defaultProjectId) {
-      setFormData((prev) => ({ ...prev, projectId: defaultProjectId }));
-    }
-  }, [defaultProjectId]);
+    setFormData((prev) => ({
+      ...prev,
+      projectId: defaultProjectId || prev.projectId || projects[0]?.id || '',
+      supervisor: prev.supervisor || user?.name || '',
+    }));
+  }, [defaultProjectId, projects, user]);
 
   const availableBlocks = blocks.filter((b) => b.projectId === formData.projectId);
   const availableLevels = levels.filter((l) => l.blockId === formData.blockId);
@@ -43,6 +47,9 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
 
   const validate = () => {
     const newErrors = {};
+    if (!formData.projectId) {
+      newErrors.projectId = 'Project is required';
+    }
     if (!formData.name.trim()) {
       newErrors.name = 'Task Name is required';
     }
@@ -73,7 +80,7 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
@@ -81,7 +88,7 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
     const selectedLevelObj = levels.find((l) => l.id === formData.levelId);
     const selectedPhaseObj = phases.find((p) => p.id === formData.phaseId);
 
-    const created = addTask({
+    const created = await addTask({
       ...formData,
       blockName: selectedBlockObj ? selectedBlockObj.name : 'General Block',
       levelName: selectedLevelObj ? selectedLevelObj.name : 'General Level',
@@ -91,9 +98,18 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
         : 'Site Area',
     });
 
+    if (created?.success === false) {
+      addToast({
+        title: 'Task Creation Failed',
+        message: created.error || 'Could not create task.',
+        type: 'danger',
+      });
+      return;
+    }
+
     addToast({
       title: 'Task Created Successfully',
-      message: `Task "${formData.name}" assigned to ${formData.supervisor}.`,
+      message: `Task "${formData.name}" assigned to ${formData.supervisor || 'site team'}.`,
       type: 'success',
     });
 
@@ -104,7 +120,7 @@ export const CreateTaskModal = ({ isOpen, onClose, defaultProjectId }) => {
       phaseId: '',
       name: '',
       description: '',
-      supervisor: 'David Miller',
+      supervisor: user?.name || '',
       priority: 'Medium',
       status: 'In Progress',
       startDate: new Date().toISOString().split('T')[0],

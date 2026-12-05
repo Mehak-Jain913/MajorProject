@@ -5,13 +5,15 @@ import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
 import { useProjects } from '../../hooks/useProjects';
 import { useSiteOperations } from '../../hooks/useSiteOperations';
+import { useAuth } from '../../hooks/useAuth';
 import { WORK_PROGRESS_STATUSES } from '../../mock/siteOperationsData';
 
 export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) => {
   const { projects, blocks, levels, tasks } = useProjects();
   const { updateWorkProgress } = useSiteOperations();
+  const { user } = useAuth();
 
-  const [projectId, setProjectId] = useState(selectedRecord?.projectId || projects[0]?.id || 'PRJ-001');
+  const [projectId, setProjectId] = useState(selectedRecord?.projectId || projects[0]?.id || '');
   const [blockId, setBlockId] = useState(selectedRecord?.blockId || '');
   const [levelId, setLevelId] = useState(selectedRecord?.levelId || '');
   const [taskId, setTaskId] = useState(selectedRecord?.taskId || '');
@@ -20,13 +22,13 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
   const [completedQuantity, setCompletedQuantity] = useState(selectedRecord?.completedQuantity?.toString() || '0');
   const [unit, setUnit] = useState(selectedRecord?.unit || 'sq.ft.');
   const [status, setStatus] = useState(selectedRecord?.status || 'In Progress');
-  const [supervisor, setSupervisor] = useState(selectedRecord?.supervisorId || 'David Miller');
+  const [supervisor, setSupervisor] = useState(selectedRecord?.supervisorId || user?.name || '');
   const [remarks, setRemarks] = useState(selectedRecord?.remarks || '');
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
     if (selectedRecord) {
-      setProjectId(selectedRecord.projectId || 'PRJ-001');
+      setProjectId(selectedRecord.projectId || projects[0]?.id || '');
       setBlockId(selectedRecord.blockId || '');
       setLevelId(selectedRecord.levelId || '');
       setTaskId(selectedRecord.taskId || '');
@@ -35,19 +37,23 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
       setCompletedQuantity(selectedRecord.completedQuantity?.toString() || '0');
       setUnit(selectedRecord.unit || 'sq.ft.');
       setStatus(selectedRecord.status || 'In Progress');
-      setSupervisor(selectedRecord.supervisorId || 'David Miller');
+      setSupervisor(selectedRecord.supervisorId || user?.name || '');
       setRemarks(selectedRecord.remarks || '');
+    } else {
+      if (!projectId && projects[0]?.id) setProjectId(projects[0].id);
+      if (!supervisor && user?.name) setSupervisor(user.name);
     }
-  }, [selectedRecord]);
+  }, [selectedRecord, projects, user, projectId, supervisor]);
 
   const plannedNum = parseFloat(plannedQuantity) || 0;
   const completedNum = parseFloat(completedQuantity) || 0;
   const calculatedPct = plannedNum > 0 ? Math.min(100, Math.round((completedNum / plannedNum) * 100)) : 0;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
 
+    if (!projectId) errs.projectId = 'Project is required.';
     if (completedNum < 0) errs.completedQuantity = 'Completed quantity cannot be negative.';
     if (plannedNum <= 0) errs.plannedQuantity = 'Planned quantity must be greater than 0.';
 
@@ -61,9 +67,9 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
     const lvl = levels.find((l) => l.id === levelId);
     const tsk = tasks.find((t) => t.id === taskId);
 
-    updateWorkProgress({
+    const res = await updateWorkProgress({
       projectId,
-      projectName: proj?.name || 'Sunrise Heights',
+      projectName: proj?.name || '',
       blockId,
       blockName: blk?.name || 'Block A',
       levelId,
@@ -79,7 +85,9 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
       remarks,
     });
 
-    onClose();
+    if (res?.success !== false) {
+      onClose();
+    }
   };
 
   return (

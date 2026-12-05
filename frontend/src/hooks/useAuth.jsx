@@ -10,8 +10,24 @@ const AuthContext = createContext({
   isAuthenticated: false,
   isLoading: true,
   login: async () => ({ success: false }),
+  register: async () => ({ success: false }),
+  updateProfile: async () => ({ success: false }),
+  changePassword: async () => ({ success: false }),
   logout: () => {},
 });
+
+const persistSessionUser = (userObj, token) => {
+  const payload = {
+    user: { ...userObj, token },
+    token,
+    loginAt: new Date().toISOString(),
+  };
+  if (localStorage.getItem(AUTH_STORAGE_KEY)) {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+  } else if (sessionStorage.getItem(AUTH_STORAGE_KEY)) {
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+  }
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -48,7 +64,6 @@ export const AuthProvider = ({ children }) => {
           sessionStorage.removeItem(AUTH_STORAGE_KEY);
         }
       } catch (err) {
-        // Clear invalid or expired session tokens (e.g. legacy mock tokens)
         if (err?.status === 401) {
           localStorage.removeItem(AUTH_STORAGE_KEY);
           sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -81,7 +96,7 @@ export const AuthProvider = ({ children }) => {
         storage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
 
         setUser(authenticatedUser);
-        setRole(authenticatedUser.role);
+        setRole(authenticatedUser.role || ROLES.ADMIN);
         setIsAuthenticated(true);
 
         return { success: true, user: authenticatedUser };
@@ -99,8 +114,82 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const register = async ({ name, email, password, confirmPassword, companyName }) => {
+    try {
+      const res = await apiClient.post('/auth/register', {
+        name,
+        email,
+        password,
+        confirmPassword,
+        companyName,
+      });
+
+      if (res?.success && res.user && res.token) {
+        const authenticatedUser = { ...res.user, token: res.token };
+        const authData = {
+          user: authenticatedUser,
+          token: res.token,
+          loginAt: new Date().toISOString(),
+        };
+
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
+
+        setUser(authenticatedUser);
+        setRole(authenticatedUser.role || ROLES.ADMIN);
+        setIsAuthenticated(true);
+
+        return { success: true, user: authenticatedUser };
+      }
+
+      return {
+        success: false,
+        error: res?.error || 'Unable to create account.',
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: err?.message || 'Unable to reach authentication server.',
+      };
+    }
+  };
+
+  const updateProfile = async (profileUpdates) => {
+    try {
+      const res = await apiClient.put('/auth/profile', profileUpdates);
+      if (res?.success && res.user) {
+        const token = user?.token;
+        const updatedUser = { ...res.user, token };
+        setUser(updatedUser);
+        setRole(updatedUser.role || ROLES.ADMIN);
+        if (token) {
+          persistSessionUser(res.user, token);
+        }
+        return { success: true, user: updatedUser };
+      }
+      return { success: false, error: res?.error || 'Failed to update profile.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update profile.' };
+    }
+  };
+
+  const changePassword = async (passwordPayload) => {
+    try {
+      const res = await apiClient.put('/auth/password', passwordPayload);
+      return {
+        success: Boolean(res?.success),
+        message: res?.message || 'Password updated successfully.',
+        error: res?.error,
+      };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update password.' };
+    }
+  };
+
   const logout = () => {
     setUser(null);
+    setRole(ROLES.ADMIN);
     setIsAuthenticated(false);
     localStorage.removeItem(AUTH_STORAGE_KEY);
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -114,8 +203,10 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated,
         isLoading,
         login,
+        register,
+        updateProfile,
+        changePassword,
         logout,
-        setRole,
       }}
     >
       {children}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
@@ -6,12 +6,14 @@ import { Textarea } from '../forms/Textarea';
 import { Button } from '../ui/Button';
 import { useMaterials } from '../../hooks/useMaterials';
 import { useProjects } from '../../hooks/useProjects';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { FileText, Calendar, User, AlertCircle } from 'lucide-react';
 
 export const MaterialRequestModal = ({ isOpen, onClose }) => {
   const { materials, createMaterialRequest } = useMaterials();
   const { projects, blocks, levels, tasks } = useProjects();
+  const { user } = useAuth();
   const { addToast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -21,13 +23,22 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
     levelId: '',
     taskId: '',
     requestedQuantity: '',
-    requestedBy: 'David Miller',
+    requestedBy: user?.name || '',
     priority: 'High',
     requiredDate: '',
     notes: '',
   });
 
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      materialId: prev.materialId || materials[0]?.id || '',
+      projectId: prev.projectId || projects[0]?.id || '',
+      requestedBy: prev.requestedBy || user?.name || '',
+    }));
+  }, [materials, projects, user]);
 
   const selectedMaterial = materials.find((m) => m.id === formData.materialId) || materials[0];
   const selectedProject = projects.find((p) => p.id === formData.projectId) || projects[0];
@@ -54,7 +65,7 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
@@ -62,7 +73,7 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
     const selectedLevelObj = blockLevels.find((l) => l.id === formData.levelId);
     const selectedTaskObj = projectTasks.find((t) => t.id === formData.taskId);
 
-    const res = createMaterialRequest({
+    const res = await createMaterialRequest({
       ...formData,
       projectName: selectedProject?.name,
       blockName: selectedBlockObj?.name || 'Block A',
@@ -70,7 +81,7 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
       taskName: selectedTaskObj?.name || 'Site Task',
     });
 
-    if (res.success) {
+    if (res?.success) {
       addToast({
         title: 'Material Request Created',
         message: `Request for ${formData.requestedQuantity} ${selectedMaterial?.unit} of ${selectedMaterial?.name} submitted for approval.`,
@@ -83,7 +94,7 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
         levelId: '',
         taskId: '',
         requestedQuantity: '',
-        requestedBy: 'David Miller',
+        requestedBy: user?.name || '',
         priority: 'High',
         requiredDate: '',
         notes: '',
@@ -93,7 +104,7 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
     } else {
       addToast({
         title: 'Request Failed',
-        message: res.error || 'Failed to submit material request.',
+        message: res?.error || 'Failed to submit material request.',
         type: 'danger',
       });
     }

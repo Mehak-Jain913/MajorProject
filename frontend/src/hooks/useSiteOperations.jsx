@@ -1,17 +1,8 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import {
-  INITIAL_DAILY_REPORTS,
-  INITIAL_WORK_PROGRESS,
-  INITIAL_SITE_ISSUES,
-  INITIAL_SAFETY_INCIDENTS,
-  INITIAL_SITE_ACTIVITIES,
-  INITIAL_SITE_EVIDENCE,
-  INITIAL_TOMORROW_PLANS,
-  INITIAL_SITE_ALERTS,
-} from '../mock/siteOperationsData';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useToast } from './useToast';
 import { useAuth } from './useAuth';
-import { apiClient, createSyncQueue } from '../services/api';
+import { useNotifications } from './useNotifications';
+import { apiClient } from '../services/api';
 
 const SiteOperationsContext = createContext({
   dailyReports: [],
@@ -22,424 +13,274 @@ const SiteOperationsContext = createContext({
   siteEvidence: [],
   tomorrowPlans: [],
   siteAlerts: [],
-  createDailyReport: () => {},
-  updateDailyReport: () => {},
-  submitDailyReport: () => {},
-  approveDailyReport: () => {},
-  updateWorkProgress: () => {},
-  createSiteIssue: () => {},
-  updateSiteIssue: () => {},
-  resolveSiteIssue: () => {},
-  createSafetyIncident: () => {},
-  updateSafetyIncident: () => {},
-  createSiteActivity: () => {},
-  addSiteEvidence: () => {},
-  createTomorrowPlan: () => {},
+  refreshSiteOperations: async () => {},
+  createDailyReport: async () => ({ success: false }),
+  updateDailyReport: async () => {},
+  submitDailyReport: async () => {},
+  approveDailyReport: async () => {},
+  updateWorkProgress: async () => ({ success: false }),
+  createSiteIssue: async () => ({ success: false }),
+  updateSiteIssue: async () => {},
+  resolveSiteIssue: async () => {},
+  createSafetyIncident: async () => ({ success: false }),
+  updateSafetyIncident: async () => {},
+  createSiteActivity: async () => {},
+  addSiteEvidence: async () => ({ success: false }),
+  createTomorrowPlan: async () => ({ success: false }),
   getDailyReportById: () => null,
   getIssueById: () => null,
   getSafetyIncidentById: () => null,
 });
 
 export const SiteOperationsProvider = ({ children }) => {
-  const { isAuthenticated } = useAuth();
-  const [dailyReports, setDailyReports] = useState(INITIAL_DAILY_REPORTS);
-  const [workProgress, setWorkProgress] = useState(INITIAL_WORK_PROGRESS);
-  const [siteIssues, setSiteIssues] = useState(INITIAL_SITE_ISSUES);
-  const [safetyIncidents, setSafetyIncidents] = useState(INITIAL_SAFETY_INCIDENTS);
-  const [siteActivities, setSiteActivities] = useState(INITIAL_SITE_ACTIVITIES);
-  const [siteEvidence, setSiteEvidence] = useState(INITIAL_SITE_EVIDENCE);
-  const [tomorrowPlans, setTomorrowPlans] = useState(INITIAL_TOMORROW_PLANS);
-  const [siteAlerts, setSiteAlerts] = useState(INITIAL_SITE_ALERTS);
-  const enqueueSyncRef = useRef(createSyncQueue());
-
+  const { isAuthenticated, user } = useAuth();
+  const { refreshNotifications } = useNotifications();
   const { addToast } = useToast();
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
+  const [dailyReports, setDailyReports] = useState([]);
+  const [workProgress, setWorkProgress] = useState([]);
+  const [siteIssues, setSiteIssues] = useState([]);
+  const [safetyIncidents, setSafetyIncidents] = useState([]);
+  const [siteActivities, setSiteActivities] = useState([]);
+  const [siteEvidence, setSiteEvidence] = useState([]);
+  const [tomorrowPlans, setTomorrowPlans] = useState([]);
+  const [siteAlerts, setSiteAlerts] = useState([]);
 
-    apiClient
-      .get('/site-operations/bootstrap')
-      .then((res) => {
-        if (cancelled || !res?.success || !res.data) return;
+  const resetState = useCallback(() => {
+    setDailyReports([]);
+    setWorkProgress([]);
+    setSiteIssues([]);
+    setSafetyIncidents([]);
+    setSiteActivities([]);
+    setSiteEvidence([]);
+    setTomorrowPlans([]);
+    setSiteAlerts([]);
+  }, []);
+
+  const refreshSiteOperations = useCallback(async () => {
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    try {
+      const res = await apiClient.get('/site-operations/bootstrap');
+      if (res?.success && res.data) {
         const d = res.data;
-        if (Array.isArray(d.dailyReports)) setDailyReports(d.dailyReports);
-        if (Array.isArray(d.workProgress)) setWorkProgress(d.workProgress);
-        if (Array.isArray(d.siteIssues)) setSiteIssues(d.siteIssues);
-        if (Array.isArray(d.safetyIncidents)) setSafetyIncidents(d.safetyIncidents);
-        if (Array.isArray(d.siteActivities)) setSiteActivities(d.siteActivities);
-        if (Array.isArray(d.siteEvidence)) setSiteEvidence(d.siteEvidence);
-        if (Array.isArray(d.tomorrowPlans)) setTomorrowPlans(d.tomorrowPlans);
-        if (Array.isArray(d.siteAlerts)) setSiteAlerts(d.siteAlerts);
-      })
-      .catch((err) => {
-        console.warn('Unable to load site operations from API, using local state:', err.message);
-      });
+        setDailyReports(Array.isArray(d.dailyReports) ? d.dailyReports : []);
+        setWorkProgress(Array.isArray(d.workProgress) ? d.workProgress : []);
+        setSiteIssues(Array.isArray(d.siteIssues) ? d.siteIssues : []);
+        setSafetyIncidents(Array.isArray(d.safetyIncidents) ? d.safetyIncidents : []);
+        setSiteActivities(Array.isArray(d.siteActivities) ? d.siteActivities : []);
+        setSiteEvidence(Array.isArray(d.siteEvidence) ? d.siteEvidence : []);
+        setTomorrowPlans(Array.isArray(d.tomorrowPlans) ? d.tomorrowPlans : []);
+        setSiteAlerts(Array.isArray(d.siteAlerts) ? d.siteAlerts : []);
+      }
+    } catch (err) {
+      console.warn('Unable to load site operations from API:', err.message);
+    }
+  }, [isAuthenticated, resetState]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    refreshSiteOperations();
+  }, [isAuthenticated, user?.id, refreshSiteOperations, resetState]);
 
-  const getDailyReportById = (id) => {
-    return dailyReports.find((r) => r.id === id || r.reportNumber === id) || null;
-  };
+  const getDailyReportById = (id) =>
+    dailyReports.find((r) => r.id === id || r.reportNumber === id) || null;
 
-  const getIssueById = (id) => {
-    return siteIssues.find((i) => i.id === id || i.issueCode === id) || null;
-  };
+  const getIssueById = (id) =>
+    siteIssues.find((i) => i.id === id || i.issueCode === id) || null;
 
-  const getSafetyIncidentById = (id) => {
-    return safetyIncidents.find((s) => s.id === id || s.incidentCode === id) || null;
-  };
+  const getSafetyIncidentById = (id) =>
+    safetyIncidents.find((s) => s.id === id || s.incidentCode === id) || null;
 
-  const createSiteActivity = (activityData, options = {}) => {
-    const newActivity = {
-      id: `ACT-${Date.now()}`,
-      projectId: activityData.projectId || 'PRJ-001',
-      timestamp: activityData.timestamp || new Date().toISOString().replace('T', ' ').slice(0, 16),
-      type: activityData.type || 'Other',
-      title: activityData.title || 'Site Event',
-      description: activityData.description || '',
-      actor: activityData.actor || 'Site Supervisor',
-      relatedEntityType: activityData.relatedEntityType || '',
-      relatedEntityId: activityData.relatedEntityId || '',
-    };
-
-    setSiteActivities((prev) => [newActivity, ...prev]);
-    if (!options.skipApiSync) {
-      enqueueSyncRef.current(() => apiClient.post('/site-operations/activities', newActivity));
+  const createSiteActivity = async (activityData) => {
+    try {
+      const res = await apiClient.post('/site-operations/activities', activityData);
+      if (res?.success && res.data?.activity) {
+        setSiteActivities((prev) => [res.data.activity, ...prev]);
+      }
+    } catch (err) {
+      console.error('Create site activity failed:', err.message);
     }
   };
 
-  // 1. Daily Reports
-  const createDailyReport = (reportData) => {
-    const dateStr = reportData.date || new Date().toISOString().split('T')[0];
-    const reportNum = `DSR-${dateStr.replace(/-/g, '')}`;
-
-    const newReport = {
-      id: `DSR-${Date.now()}`,
-      reportNumber: reportNum,
-      projectId: reportData.projectId || 'PRJ-001',
-      projectName: reportData.projectName || 'Sunrise Heights',
-      date: dateStr,
-      supervisorId: reportData.supervisorId || 'David Miller',
-      supervisorName: reportData.supervisorName || 'David Miller',
-      weather: reportData.weather || 'Partly Cloudy',
-      siteStatus: reportData.siteStatus || 'Operational',
-      workforcePresent: parseInt(reportData.workforcePresent, 10) || 103,
-      workforceRequired: parseInt(reportData.workforceRequired, 10) || 118,
-      majorActivities: reportData.majorActivities || 'Daily construction activities execution.',
-      completedWork: reportData.completedWork || '',
-      materialConsumption: reportData.materialConsumption || [],
-      equipmentUsed: reportData.equipmentUsed || '',
-      openIssues: siteIssues.filter((i) => i.status !== 'Closed' && i.status !== 'Resolved').length,
-      safetySummary: reportData.safetySummary || 'Daily TBT conducted; zero major accidents.',
-      overallProgress: parseInt(reportData.overallProgress, 10) || 68,
-      remarks: reportData.remarks || '',
-      tomorrowPlan: reportData.tomorrowPlan || '',
-      status: 'Submitted',
-    };
-
-    setDailyReports((prev) => [newReport, ...prev]);
-
-    createSiteActivity(
-      {
-        projectId: newReport.projectId,
-        type: 'Task Completed',
-        title: `Daily Site Report ${reportNum} Submitted`,
-        description: `Report filed by ${newReport.supervisorName} for ${dateStr}.`,
-        actor: newReport.supervisorName,
-      },
-      { skipApiSync: true }
-    );
-
-    enqueueSyncRef.current(() => apiClient.post('/site-operations/daily-reports', newReport));
-
-    if (addToast) addToast({ type: 'success', title: 'Daily Report Submitted', message: `${reportNum} filed successfully.` });
-    return { success: true, report: newReport };
+  const createDailyReport = async (reportData) => {
+    try {
+      const res = await apiClient.post('/site-operations/daily-reports', reportData);
+      if (res?.success && res.data?.report) {
+        const { report, activity } = res.data;
+        setDailyReports((prev) => [report, ...prev]);
+        if (activity) setSiteActivities((prev) => [activity, ...prev]);
+        addToast({
+          type: 'success',
+          title: 'Daily Report Submitted',
+          message: `${report.reportNumber} filed successfully.`,
+        });
+        return { success: true, report };
+      }
+      return { success: false, error: res?.error || 'Failed to create daily report.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to file report.' });
+      return { success: false, error: err?.message || 'Failed to create daily report.' };
+    }
   };
 
-  const updateDailyReport = (reportId, data) => {
-    setDailyReports((prev) =>
-      prev.map((r) => (r.id === reportId || r.reportNumber === reportId ? { ...r, ...data } : r))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.put(`/site-operations/daily-reports/${encodeURIComponent(reportId)}`, data)
-    );
-  };
-
-  const submitDailyReport = (reportId) => {
-    updateDailyReport(reportId, { status: 'Submitted' });
-    if (addToast) addToast({ type: 'info', title: 'Report Submitted', message: 'Report submitted for PM review.' });
-  };
-
-  const approveDailyReport = (reportId) => {
-    updateDailyReport(reportId, { status: 'Approved' });
-    if (addToast) addToast({ type: 'success', title: 'Report Approved', message: 'Daily report approved by PM.' });
-  };
-
-  // 2. Work Progress
-  const updateWorkProgress = (progressData) => {
-    const planned = parseFloat(progressData.plannedQuantity) || 0;
-    const completed = parseFloat(progressData.completedQuantity) || 0;
-    const pct = planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0;
-
-    const existingIdx = workProgress.findIndex((wp) => wp.taskId === progressData.taskId && wp.date === progressData.date);
-
-    let status = progressData.status || 'In Progress';
-    if (pct === 100) status = 'Completed';
-
-    const progressId = existingIdx >= 0 ? workProgress[existingIdx].id : `WPR-${Date.now()}`;
-
-    if (existingIdx >= 0) {
-      setWorkProgress((prev) =>
-        prev.map((wp, idx) =>
-          idx === existingIdx
-            ? {
-                ...wp,
-                completedQuantity: completed,
-                progressPercentage: pct,
-                status,
-                remarks: progressData.remarks || wp.remarks,
-              }
-            : wp
-        )
+  const updateDailyReport = async (reportId, data) => {
+    try {
+      const res = await apiClient.put(
+        `/site-operations/daily-reports/${encodeURIComponent(reportId)}`,
+        data
       );
-    } else {
-      const newProgress = {
-        id: progressId,
-        projectId: progressData.projectId || 'PRJ-001',
-        projectName: progressData.projectName || 'Sunrise Heights',
-        blockId: progressData.blockId || '',
-        blockName: progressData.blockName || 'Block A',
-        levelId: progressData.levelId || '',
-        levelName: progressData.levelName || 'Level 1',
-        taskId: progressData.taskId || `TSK-${Date.now()}`,
-        taskName: progressData.taskName || 'Site Task',
-        date: progressData.date || new Date().toISOString().split('T')[0],
-        plannedQuantity: planned,
-        completedQuantity: completed,
-        unit: progressData.unit || 'sq.ft.',
-        progressPercentage: pct,
-        status,
-        supervisorId: progressData.supervisorId || 'David Miller',
-        remarks: progressData.remarks || '',
-      };
-      setWorkProgress((prev) => [newProgress, ...prev]);
+      if (res?.success && res.data?.report) {
+        setDailyReports((prev) =>
+          prev.map((r) => (r.id === reportId || r.reportNumber === reportId ? res.data.report : r))
+        );
+      }
+    } catch (err) {
+      console.error('Update daily report failed:', err.message);
     }
-
-    enqueueSyncRef.current(() =>
-      apiClient.post('/site-operations/work-progress', { ...progressData, id: progressId })
-    );
-
-    if (addToast) addToast({ type: 'success', title: 'Progress Logged', message: `Task progress updated to ${pct}%.` });
-    return { success: true };
   };
 
-  // 3. Site Issues
-  const createSiteIssue = (issueData) => {
-    if (!issueData.title || !issueData.description) {
-      return { success: false, error: 'Title and description are required.' };
+  const submitDailyReport = async (reportId) => {
+    await updateDailyReport(reportId, { status: 'Submitted' });
+    addToast({ type: 'info', title: 'Report Submitted', message: 'Report submitted for review.' });
+  };
+
+  const approveDailyReport = async (reportId) => {
+    await updateDailyReport(reportId, { status: 'Approved' });
+    addToast({ type: 'success', title: 'Report Approved', message: 'Daily report approved.' });
+  };
+
+  const updateWorkProgress = async (progressData) => {
+    try {
+      const res = await apiClient.post('/site-operations/work-progress', progressData);
+      if (res?.success && res.data?.progress) {
+        const prog = res.data.progress;
+        setWorkProgress((prev) => {
+          const idx = prev.findIndex((wp) => wp.id === prog.id);
+          if (idx >= 0) return prev.map((wp, i) => (i === idx ? prog : wp));
+          return [prog, ...prev];
+        });
+        addToast({
+          type: 'success',
+          title: 'Progress Logged',
+          message: `Task progress updated to ${prog.progressPercentage}%.`,
+        });
+        return { success: true, progress: prog };
+      }
+      return { success: false, error: res?.error || 'Failed to update progress.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to update progress.' });
+      return { success: false, error: err?.message || 'Failed to update progress.' };
     }
-
-    const nextNum = 100 + siteIssues.length + 1;
-    const newIssue = {
-      id: `ISS-${nextNum}`,
-      issueCode: `ISS-2026-${nextNum}`,
-      projectId: issueData.projectId || 'PRJ-001',
-      projectName: issueData.projectName || 'Sunrise Heights',
-      blockId: issueData.blockId || '',
-      blockName: issueData.blockName || 'Block A',
-      levelId: issueData.levelId || '',
-      levelName: issueData.levelName || '',
-      taskId: issueData.taskId || '',
-      taskName: issueData.taskName || '',
-      type: issueData.type || 'Other',
-      title: issueData.title,
-      description: issueData.description,
-      priority: issueData.priority || 'Medium',
-      status: 'Open',
-      reportedBy: issueData.reportedBy || 'Site Supervisor',
-      assignedTo: issueData.assignedTo || 'Unassigned',
-      reportedDate: new Date().toISOString().split('T')[0],
-      dueDate: issueData.dueDate || new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-      resolvedDate: '',
-      impact: issueData.impact || 'Schedule',
-      resolution: '',
-      remarks: issueData.remarks || '',
-    };
-
-    setSiteIssues((prev) => [newIssue, ...prev]);
-
-    createSiteActivity(
-      {
-        projectId: newIssue.projectId,
-        type: 'Issue Reported',
-        title: `New Site Issue Logged: ${newIssue.title}`,
-        description: `[${newIssue.type}] Priority: ${newIssue.priority}. ${newIssue.description}`,
-        actor: newIssue.reportedBy,
-      },
-      { skipApiSync: true }
-    );
-
-    enqueueSyncRef.current(() => apiClient.post('/site-operations/issues', newIssue));
-
-    if (addToast) addToast({ type: 'warning', title: 'Issue Reported', message: `${newIssue.issueCode} created.` });
-    return { success: true, issue: newIssue };
   };
 
-  const updateSiteIssue = (issueId, data) => {
-    setSiteIssues((prev) =>
-      prev.map((i) => (i.id === issueId || i.issueCode === issueId ? { ...i, ...data } : i))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.put(`/site-operations/issues/${encodeURIComponent(issueId)}`, data)
-    );
+  const createSiteIssue = async (issueData) => {
+    try {
+      const res = await apiClient.post('/site-operations/issues', issueData);
+      if (res?.success && res.data?.issue) {
+        const { issue, activity } = res.data;
+        setSiteIssues((prev) => [issue, ...prev]);
+        if (activity) setSiteActivities((prev) => [activity, ...prev]);
+        refreshNotifications();
+        addToast({ type: 'warning', title: 'Issue Reported', message: `${issue.issueCode} created.` });
+        return { success: true, issue };
+      }
+      return { success: false, error: res?.error || 'Failed to log issue.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to log issue.' };
+    }
   };
 
-  const resolveSiteIssue = (issueId, resolutionData) => {
+  const updateSiteIssue = async (issueId, data) => {
+    try {
+      const res = await apiClient.put(`/site-operations/issues/${encodeURIComponent(issueId)}`, data);
+      if (res?.success && res.data?.issue) {
+        setSiteIssues((prev) =>
+          prev.map((i) => (i.id === issueId || i.issueCode === issueId ? res.data.issue : i))
+        );
+      }
+    } catch (err) {
+      console.error('Update issue failed:', err.message);
+    }
+  };
+
+  const resolveSiteIssue = async (issueId, resolutionData) => {
     const resText = typeof resolutionData === 'string' ? resolutionData : resolutionData.resolution;
     const resolvedDate = new Date().toISOString().split('T')[0];
-
-    setSiteIssues((prev) =>
-      prev.map((i) =>
-        i.id === issueId || i.issueCode === issueId
-          ? {
-              ...i,
-              status: 'Resolved',
-              resolution: resText,
-              resolvedDate,
-            }
-          : i
-      )
-    );
-
-    enqueueSyncRef.current(() =>
-      apiClient.put(`/site-operations/issues/${encodeURIComponent(issueId)}`, {
-        status: 'Resolved',
-        resolution: resText,
-        resolvedDate,
-      })
-    );
-
-    if (addToast) addToast({ type: 'success', title: 'Issue Resolved', message: 'Site issue marked as resolved.' });
+    await updateSiteIssue(issueId, {
+      status: 'Resolved',
+      resolution: resText,
+      resolvedDate,
+    });
+    addToast({ type: 'success', title: 'Issue Resolved', message: 'Site issue marked as resolved.' });
   };
 
-  // 4. Safety Incidents
-  const createSafetyIncident = (incidentData) => {
-    if (!incidentData.type || !incidentData.description) {
-      return { success: false, error: 'Type and description are required.' };
+  const createSafetyIncident = async (incidentData) => {
+    try {
+      const res = await apiClient.post('/site-operations/safety', incidentData);
+      if (res?.success && res.data?.incident) {
+        const { incident, activity } = res.data;
+        setSafetyIncidents((prev) => [incident, ...prev]);
+        if (activity) setSiteActivities((prev) => [activity, ...prev]);
+        refreshNotifications();
+        addToast({ type: 'warning', title: 'Safety Incident Logged', message: `${incident.incidentCode} filed.` });
+        return { success: true, incident };
+      }
+      return { success: false, error: res?.error || 'Failed to log safety incident.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to log safety incident.' };
     }
-
-    const nextNum = 100 + safetyIncidents.length + 1;
-    const newIncident = {
-      id: `SAF-${nextNum}`,
-      incidentCode: `SAF-2026-${nextNum}`,
-      projectId: incidentData.projectId || 'PRJ-001',
-      projectName: incidentData.projectName || 'Sunrise Heights',
-      blockId: incidentData.blockId || '',
-      blockName: incidentData.blockName || 'Block A',
-      levelId: incidentData.levelId || '',
-      levelName: incidentData.levelName || '',
-      date: incidentData.date || new Date().toISOString().split('T')[0],
-      time: incidentData.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      type: incidentData.type || 'Unsafe Condition',
-      severity: incidentData.severity || 'Medium',
-      description: incidentData.description,
-      reportedBy: incidentData.reportedBy || 'Safety Inspector',
-      affectedWorkers: incidentData.affectedWorkers || 'None',
-      immediateAction: incidentData.immediateAction || '',
-      correctiveAction: incidentData.correctiveAction || '',
-      status: 'Open',
-      closedDate: '',
-    };
-
-    setSafetyIncidents((prev) => [newIncident, ...prev]);
-
-    createSiteActivity(
-      {
-        projectId: newIncident.projectId,
-        type: 'Inspection',
-        title: `Safety Incident Logged: ${newIncident.type}`,
-        description: `Severity: ${newIncident.severity}. ${newIncident.description}`,
-        actor: newIncident.reportedBy,
-      },
-      { skipApiSync: true }
-    );
-
-    enqueueSyncRef.current(() => apiClient.post('/site-operations/safety', newIncident));
-
-    if (addToast) addToast({ type: 'warning', title: 'Safety Incident Logged', message: `${newIncident.incidentCode} filed.` });
-    return { success: true, incident: newIncident };
   };
 
-  const updateSafetyIncident = (incidentId, data) => {
-    setSafetyIncidents((prev) =>
-      prev.map((s) => (s.id === incidentId || s.incidentCode === incidentId ? { ...s, ...data } : s))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.put(`/site-operations/safety/${encodeURIComponent(incidentId)}`, data)
-    );
+  const updateSafetyIncident = async (incidentId, data) => {
+    try {
+      const res = await apiClient.put(
+        `/site-operations/safety/${encodeURIComponent(incidentId)}`,
+        data
+      );
+      if (res?.success && res.data?.incident) {
+        setSafetyIncidents((prev) =>
+          prev.map((s) =>
+            s.id === incidentId || s.incidentCode === incidentId ? res.data.incident : s
+          )
+        );
+      }
+    } catch (err) {
+      console.error('Update safety incident failed:', err.message);
+    }
   };
 
-  // 6. Site Evidence Gallery
-  const addSiteEvidence = (evidenceData) => {
-    const newEvidence = {
-      id: `EVI-${Date.now()}`,
-      projectId: evidenceData.projectId || 'PRJ-001',
-      projectName: evidenceData.projectName || 'Sunrise Heights',
-      blockId: evidenceData.blockId || '',
-      blockName: evidenceData.blockName || 'Block A',
-      levelId: evidenceData.levelId || '',
-      levelName: evidenceData.levelName || 'Level 1',
-      taskId: evidenceData.taskId || '',
-      taskName: evidenceData.taskName || '',
-      type: evidenceData.type || 'Progress',
-      title: evidenceData.title || 'Site Progress Photo',
-      description: evidenceData.description || '',
-      imageUrl: evidenceData.imageUrl || 'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?auto=format&fit=crop&w=800&q=80',
-      capturedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      capturedBy: evidenceData.capturedBy || 'Site Inspector',
-      tags: evidenceData.tags || ['Progress', 'Site Photo'],
-    };
-
-    setSiteEvidence((prev) => [newEvidence, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/site-operations/evidence', newEvidence));
-
-    if (addToast) addToast({ type: 'success', title: 'Evidence Added', message: 'Site photo saved to gallery.' });
-    return { success: true, evidence: newEvidence };
+  const addSiteEvidence = async (evidenceData) => {
+    try {
+      const res = await apiClient.post('/site-operations/evidence', evidenceData);
+      if (res?.success && res.data?.evidence) {
+        setSiteEvidence((prev) => [res.data.evidence, ...prev]);
+        addToast({ type: 'success', title: 'Evidence Added', message: 'Site photo saved to gallery.' });
+        return { success: true, evidence: res.data.evidence };
+      }
+      return { success: false, error: res?.error || 'Failed to add evidence.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to add evidence.' };
+    }
   };
 
-  // 7. Tomorrow Plan
-  const createTomorrowPlan = (planData) => {
-    const newPlan = {
-      id: `TMP-${Date.now()}`,
-      projectId: planData.projectId || 'PRJ-001',
-      projectName: planData.projectName || 'Sunrise Heights',
-      blockId: planData.blockId || '',
-      blockName: planData.blockName || 'Block A',
-      levelId: planData.levelId || '',
-      levelName: planData.levelName || '',
-      taskId: planData.taskId || '',
-      taskName: planData.taskName || 'Planned Task',
-      date: planData.date || new Date(Date.now() + 86400000).toISOString().split('T')[0],
-      requiredWorkforce: parseInt(planData.requiredWorkforce, 10) || 25,
-      availableWorkforce: parseInt(planData.availableWorkforce, 10) || 25,
-      labourReadiness: planData.labourReadiness || '100%',
-      requiredMaterial: planData.requiredMaterial || 'Cement 200 bags',
-      expectedMaterial: planData.expectedMaterial || 'In Stock',
-      materialReadiness: planData.materialReadiness || '100%',
-      openDependency: planData.openDependency || 'None',
-      overallReadiness: planData.overallReadiness || 'Ready',
-      supervisor: planData.supervisor || 'David Miller',
-    };
-
-    setTomorrowPlans((prev) => [newPlan, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/site-operations/tomorrow-plans', newPlan));
-
-    if (addToast) addToast({ type: 'success', title: 'Tomorrow Plan Saved', message: 'Work plan for tomorrow created.' });
-    return { success: true, plan: newPlan };
+  const createTomorrowPlan = async (planData) => {
+    try {
+      const res = await apiClient.post('/site-operations/tomorrow-plans', planData);
+      if (res?.success && res.data?.plan) {
+        setTomorrowPlans((prev) => [res.data.plan, ...prev]);
+        addToast({ type: 'success', title: 'Tomorrow Plan Saved', message: 'Work plan saved.' });
+        return { success: true, plan: res.data.plan };
+      }
+      return { success: false, error: res?.error || 'Failed to save tomorrow plan.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to save tomorrow plan.' };
+    }
   };
 
   return (
@@ -453,6 +294,7 @@ export const SiteOperationsProvider = ({ children }) => {
         siteEvidence,
         tomorrowPlans,
         siteAlerts,
+        refreshSiteOperations,
         createDailyReport,
         updateDailyReport,
         submitDailyReport,

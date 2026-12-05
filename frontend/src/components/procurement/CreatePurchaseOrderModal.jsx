@@ -17,39 +17,46 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
 
   const [prId, setPRId] = useState(selectedPR?.id || '');
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
-  const [projectId, setProjectId] = useState(selectedPR?.projectId || projects[0]?.id || 'PRJ-001');
+  const [projectId, setProjectId] = useState(selectedPR?.projectId || projects[0]?.id || '');
   const [materialId, setMaterialId] = useState(selectedPR?.materialId || materials[0]?.id || '');
   const [quantity, setQuantity] = useState(selectedPR?.requestedQuantity?.toString() || '');
   const [unit, setUnit] = useState(selectedPR?.unit || 'Bags');
   const [unitPrice, setUnitPrice] = useState('');
   const [taxRate, setTaxRate] = useState('18');
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('Sunrise Heights Site Office, Block A Storage Yard');
+  const [deliveryAddress, setDeliveryAddress] = useState(projects[0]?.location || '');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    if (!supplierId && suppliers[0]?.id) setSupplierId(suppliers[0].id);
+    if (!projectId && projects[0]?.id) setProjectId(projects[0].id);
+    if (!materialId && materials[0]?.id) setMaterialId(materials[0].id);
+    if (!deliveryAddress && projects[0]?.location) setDeliveryAddress(projects[0].location);
+  }, [suppliers, projects, materials, supplierId, projectId, materialId, deliveryAddress]);
 
   // When PR selection changes, populate fields
   useEffect(() => {
     if (selectedPR) {
       setPRId(selectedPR.id);
-      setProjectId(selectedPR.projectId || 'PRJ-001');
+      setProjectId(selectedPR.projectId || projects[0]?.id || '');
       setMaterialId(selectedPR.materialId || '');
       setQuantity(selectedPR.requestedQuantity?.toString() || '');
       setUnit(selectedPR.unit || 'Bags');
     }
-  }, [selectedPR]);
+  }, [selectedPR, projects]);
 
   useEffect(() => {
     if (prId) {
       const pr = purchaseRequests.find((p) => p.id === prId || p.prNumber === prId);
       if (pr) {
-        setProjectId(pr.projectId || 'PRJ-001');
+        setProjectId(pr.projectId || projects[0]?.id || '');
         setMaterialId(pr.materialId);
         setQuantity(pr.requestedQuantity.toString());
         setUnit(pr.unit);
       }
     }
-  }, [prId, purchaseRequests]);
+  }, [prId, purchaseRequests, projects]);
 
   // When material selection changes, default unit & unit price
   useEffect(() => {
@@ -75,11 +82,12 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
     return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
 
     if (!supplierId) errs.supplierId = 'Supplier is required.';
+    if (!projectId) errs.projectId = 'Project is required.';
     if (!materialId) errs.materialId = 'Material item is required.';
     if (qtyNum <= 0) errs.quantity = 'Quantity must be > 0.';
     if (priceNum <= 0) errs.unitPrice = 'Unit Price must be > 0.';
@@ -93,11 +101,11 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
     const selectedMat = materials.find((m) => m.id === materialId);
     const selectedProj = projects.find((p) => p.id === projectId);
 
-    const result = createPurchaseOrder({
+    const result = await createPurchaseOrder({
       purchaseRequestId: prId,
       supplierId,
       projectId,
-      projectName: selectedProj?.name || 'Sunrise Heights',
+      projectName: selectedProj?.name || '',
       expectedDeliveryDate,
       deliveryAddress,
       notes,
@@ -114,13 +122,13 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
       ],
     });
 
-    if (result.success) {
+    if (result?.success) {
       onClose();
       setQuantity('');
       setUnitPrice('');
       setNotes('');
       setErrors({});
-    } else if (result.error) {
+    } else if (result?.error) {
       setErrors({ form: result.error });
     }
   };

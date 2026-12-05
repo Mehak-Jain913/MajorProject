@@ -25,7 +25,7 @@ export const MaterialDemandPage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-600 uppercase tracking-wider mb-1">
           <Package className="w-4 h-4 text-amber-500" />
-          <span>Material Demand Forecasting • Phase 9</span>
+          <span>Material Demand Forecasting</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Material Demand Prediction

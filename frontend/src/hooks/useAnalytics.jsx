@@ -45,8 +45,8 @@ export const AnalyticsProvider = ({ children }) => {
     // Derived baseline target progress (e.g. 68% for project 1, fallback 70%)
     const avgPlannedProgress = totalProjects > 0
       ? Math.round(filteredProjects.reduce((sum, p) => {
-          // If project status is Completed -> 100%, else estimate 68-75% planned
-          const planned = p.status === 'Completed' ? 100 : (p.id === 'PRJ-001' ? 68 : 72);
+          // If project status is Completed -> 100%, else baseline 70% planned
+          const planned = p.status === 'Completed' ? 100 : 70;
           return sum + planned;
         }, 0) / totalProjects)
       : 0;
@@ -55,7 +55,7 @@ export const AnalyticsProvider = ({ children }) => {
 
     // Project breakdown detail
     const projectBreakdown = filteredProjects.map((p) => {
-      const planned = p.status === 'Completed' ? 100 : (p.id === 'PRJ-001' ? 68 : 70);
+      const planned = p.status === 'Completed' ? 100 : 70;
       const actual = p.progress || 0;
       const variance = actual - planned;
       const budgetVal = parseFloat(p.budget) || 0;
@@ -187,9 +187,9 @@ export const AnalyticsProvider = ({ children }) => {
     const filteredAttendance = filterByProject(attendance, 'projectId');
     const filteredAllocations = filterByProject(allocations, 'projectId');
 
-    const totalWorkers = filteredWorkers.length || 120;
-    const presentWorkers = filteredAttendance.filter((a) => a.status === 'Present').length || Math.round(totalWorkers * 0.88);
-    const absentWorkers = totalWorkers - presentWorkers;
+    const totalWorkers = filteredWorkers.length;
+    const presentWorkers = filteredAttendance.filter((a) => a.status === 'Present').length;
+    const absentWorkers = Math.max(0, totalWorkers - presentWorkers);
     const turnoutRatePct = totalWorkers > 0 ? Math.round((presentWorkers / totalWorkers) * 100) : 0;
 
     const totalOvertimeHours = filteredAttendance.reduce((sum, a) => sum + (parseFloat(a.overtime) || 0), 0);
@@ -200,14 +200,14 @@ export const AnalyticsProvider = ({ children }) => {
       const tradeAllocations = filteredAllocations.filter((a) => a.trade?.toLowerCase() === tradeName.toLowerCase());
       const tradeAttendance = filteredAttendance.filter((a) => a.trade?.toLowerCase() === tradeName.toLowerCase() && a.status === 'Present');
 
-      const requiredCount = tradeAllocations.reduce((sum, a) => sum + (parseInt(a.requiredCount) || 0), 0) || Math.max(5, tradeWorkers.length);
-      const allocatedCount = tradeAllocations.reduce((sum, a) => sum + (parseInt(a.allocatedCount) || 0), 0) || tradeWorkers.length;
-      const presentCount = tradeAttendance.length || Math.round(allocatedCount * 0.9);
+      const requiredCount = tradeAllocations.reduce((sum, a) => sum + (parseInt(a.requiredWorkers || a.requiredCount, 10) || 0), 0) || tradeWorkers.length;
+      const allocatedCount = tradeAllocations.reduce((sum, a) => sum + (parseInt(a.allocatedWorkers || a.allocatedCount, 10) || 0), 0) || tradeWorkers.length;
+      const presentCount = tradeAttendance.length;
       const shortageCount = Math.max(0, requiredCount - presentCount);
 
       return {
         trade: tradeName,
-        totalWorkers: tradeWorkers.length || Math.round(requiredCount * 0.9),
+        totalWorkers: tradeWorkers.length,
         requiredCount,
         allocatedCount,
         presentCount,
@@ -219,7 +219,7 @@ export const AnalyticsProvider = ({ children }) => {
     const totalShortageCount = tradeAnalysis.reduce((sum, t) => sum + t.shortageCount, 0);
 
     // Productivity & Cost
-    const avgProductivityPct = 92; // Derived average
+    const avgProductivityPct = totalWorkers > 0 ? turnoutRatePct : 0;
     const plannedLabourCost = totalWorkers * 850 * 25; // 25 working days
     const actualLabourCost = (presentWorkers * 850 * 25) + (totalOvertimeHours * 140);
     const labourCostVariance = actualLabourCost - plannedLabourCost;
@@ -349,7 +349,7 @@ export const AnalyticsProvider = ({ children }) => {
   // 6. CONSTRUCTION COST INTELLIGENCE ANALYTICS
   // -------------------------------------------------------------
   const costAnalytics = useMemo(() => {
-    const budget = projectAnalytics.totalBudget || 5000000;
+    const budget = projectAnalytics.totalBudget;
     const materialCost = materialAnalytics.totalInvValue * 0.45;
     const labourCost = labourAnalytics.actualLabourCost;
     const procurementCost = procurementAnalytics.poTotalValue * 0.5;

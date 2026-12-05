@@ -15,7 +15,7 @@ export const CostForecastPage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-emerald-600 uppercase tracking-wider mb-1">
           <DollarSign className="w-4 h-4 text-emerald-500" />
-          <span>Estimate At Completion (EAC) Cost Intelligence • Phase 9</span>
+          <span>Estimate At Completion (EAC) Cost Intelligence</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Project Cost Forecast

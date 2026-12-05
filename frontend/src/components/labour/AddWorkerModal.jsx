@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
@@ -9,9 +9,9 @@ import { useToast } from '../../hooks/useToast';
 import { WORKER_TRADES, SKILL_LEVELS } from '../../mock/labourData';
 import { User, Calendar, Phone, DollarSign, Briefcase } from 'lucide-react';
 
-export const AddWorkerModal = ({ isOpen, onClose }) => {
-  const { contractors, addWorker } = useLabour();
-  const { projects } = useProjects();
+export const AddWorkerModal = ({ isOpen, onClose, editingWorker = null }) => {
+  const { contractors, addWorker, updateWorker } = useLabour();
+  const { projects, sites } = useProjects();
   const { addToast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -20,8 +20,10 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
     phone: '',
     trade: 'Mason',
     skillLevel: 'Skilled',
-    contractorId: contractors[0]?.id || '',
-    projectId: projects[0]?.id || '',
+    contractorId: '',
+    contractorName: 'Direct Hire',
+    projectId: '',
+    siteId: '',
     joiningDate: new Date().toISOString().split('T')[0],
     dailyRate: '',
     overtimeRate: '',
@@ -30,12 +32,52 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
   });
 
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingWorker) {
+      setFormData({
+        name: editingWorker.name || '',
+        employeeCode: editingWorker.employeeCode || '',
+        phone: editingWorker.phone || '',
+        trade: editingWorker.trade || 'Mason',
+        skillLevel: editingWorker.skillLevel || 'Skilled',
+        contractorId: editingWorker.contractorId || '',
+        contractorName: editingWorker.contractorName || 'Direct Hire',
+        projectId: editingWorker.projectId || '',
+        siteId: editingWorker.siteId || '',
+        joiningDate: editingWorker.joiningDate || new Date().toISOString().split('T')[0],
+        dailyRate: editingWorker.dailyRate ? String(editingWorker.dailyRate) : '',
+        overtimeRate: editingWorker.overtimeRate ? String(editingWorker.overtimeRate) : '',
+        status: editingWorker.status || 'Active',
+        emergencyContact: editingWorker.emergencyContact || '',
+      });
+    } else {
+      setFormData({
+        name: '',
+        employeeCode: '',
+        phone: '',
+        trade: 'Mason',
+        skillLevel: 'Skilled',
+        contractorId: contractors[0]?.id || '',
+        contractorName: contractors[0]?.name || 'Direct Hire',
+        projectId: projects[0]?.id || '',
+        siteId: sites[0]?.id || '',
+        joiningDate: new Date().toISOString().split('T')[0],
+        dailyRate: '',
+        overtimeRate: '',
+        status: 'Active',
+        emergencyContact: '',
+      });
+    }
+    setErrors({});
+  }, [isOpen, editingWorker, contractors, projects, sites]);
 
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = 'Worker Name is required';
     if (!formData.trade) newErrors.trade = 'Trade category is required';
-    if (!formData.contractorId) newErrors.contractorId = 'Contractor is required';
     if (!formData.dailyRate || parseFloat(formData.dailyRate) <= 0) {
       newErrors.dailyRate = 'Daily Rate must be a valid positive amount';
     }
@@ -49,40 +91,43 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
     const selectedProjectObj = projects.find((p) => p.id === formData.projectId);
+    const selectedSiteObj = sites.find((s) => s.id === formData.siteId);
+    const selectedContractorObj = contractors.find((c) => c.id === formData.contractorId);
 
-    const res = addWorker({
+    const payload = {
       ...formData,
-      projectName: selectedProjectObj?.name || 'Sunrise Heights',
-      overtimeRate: formData.overtimeRate || Math.round(parseFloat(formData.dailyRate) / 6),
-    });
+      projectName: selectedProjectObj?.name || '',
+      siteName: selectedSiteObj?.name || '',
+      contractorName: selectedContractorObj?.name || formData.contractorName || 'Direct Hire',
+      dailyRate: parseFloat(formData.dailyRate),
+      overtimeRate:
+        parseFloat(formData.overtimeRate) || Math.round(parseFloat(formData.dailyRate) / 6),
+    };
+
+    setIsSubmitting(true);
+    const res = editingWorker
+      ? await updateWorker(editingWorker.id, payload)
+      : await addWorker(payload);
+    setIsSubmitting(false);
 
     if (res.success) {
       addToast({
-        title: 'Worker Registered',
-        message: `${formData.name} (${res.worker.employeeCode}) added to workforce directory.`,
+        title: editingWorker ? 'Worker Updated' : 'Worker Registered',
+        message: `${formData.name} (${res.worker.employeeCode}) saved to workforce directory.`,
         type: 'success',
       });
-      setFormData({
-        name: '',
-        employeeCode: '',
-        phone: '',
-        trade: 'Mason',
-        skillLevel: 'Skilled',
-        contractorId: contractors[0]?.id || '',
-        projectId: projects[0]?.id || '',
-        joiningDate: new Date().toISOString().split('T')[0],
-        dailyRate: '',
-        overtimeRate: '',
-        status: 'Active',
-        emergencyContact: '',
-      });
-      setErrors({});
       onClose();
+    } else {
+      addToast({
+        title: 'Save Failed',
+        message: res.error || 'Unable to save worker.',
+        type: 'danger',
+      });
     }
   };
 
@@ -90,16 +135,16 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Register New Site Worker"
-      subtitle="Add site worker profile, contractor mapping, trade category, and wage rates."
+      title={editingWorker ? 'Edit Worker Profile' : 'Register New Site Worker'}
+      subtitle="Manage site worker profile, site assignment, trade category, and wage rates."
       maxWidth="max-w-xl"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleSubmit}>
-            Register Worker
+          <Button variant="primary" onClick={handleSubmit} isLoading={isSubmitting}>
+            {editingWorker ? 'Save Changes' : 'Register Worker'}
           </Button>
         </>
       }
@@ -120,7 +165,7 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
           <Input
             label="Employee / Worker Code"
             name="employeeCode"
-            placeholder="e.g. WRK-1009 (auto if empty)"
+            placeholder="Auto-generated if empty"
             value={formData.employeeCode}
             onChange={handleChange}
             leftIcon={Briefcase}
@@ -148,33 +193,38 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
           />
 
           <Select
-            label="Labor Contractor"
+            label="Contractor / Hiring"
             name="contractorId"
             value={formData.contractorId}
             onChange={handleChange}
-            options={contractors.map((c) => ({ value: c.id, label: c.name }))}
-            error={errors.contractorId}
-            required
+            options={[
+              { value: '', label: 'Direct Hire' },
+              ...contractors.map((c) => ({ value: c.id, label: c.name })),
+            ]}
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select
-            label="Assigned Project Site"
+            label="Assigned Project"
             name="projectId"
             value={formData.projectId}
             onChange={handleChange}
-            options={projects.map((p) => ({ value: p.id, label: p.name }))}
-            required
+            options={[
+              { value: '', label: 'Unassigned' },
+              ...projects.map((p) => ({ value: p.id, label: p.name })),
+            ]}
           />
 
-          <Input
-            label="Contact Phone"
-            name="phone"
-            placeholder="e.g. +91 98765-43210"
-            value={formData.phone}
+          <Select
+            label="Assigned Construction Site"
+            name="siteId"
+            value={formData.siteId}
             onChange={handleChange}
-            leftIcon={Phone}
+            options={[
+              { value: '', label: 'Unassigned' },
+              ...sites.map((s) => ({ value: s.id, label: s.name })),
+            ]}
           />
         </div>
 
@@ -211,9 +261,18 @@ export const AddWorkerModal = ({ isOpen, onClose }) => {
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Input
-            label="Emergency Contact Phone"
+            label="Contact Phone"
+            name="phone"
+            placeholder="e.g. +91 98765-43210"
+            value={formData.phone}
+            onChange={handleChange}
+            leftIcon={Phone}
+          />
+
+          <Input
+            label="Emergency Contact"
             name="emergencyContact"
             placeholder="e.g. +91 98765-99999"
             value={formData.emergencyContact}

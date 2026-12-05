@@ -10,18 +10,20 @@ import { PublicOnlyRoute } from './PublicOnlyRoute';
 // Auth & Landing
 import { LandingPage } from '../pages/auth/landing';
 import { LoginPage } from '../pages/auth/LoginPage';
+import { SignUpPage } from '../pages/auth/SignUpPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 
 // Dashboard
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
 
-// Projects
+// Projects & Sites
 import { ProjectsPage } from '../pages/projects/ProjectsPage';
 import { ProjectDetailPage } from '../pages/projects/ProjectDetailPage';
 import { ProjectEditPage } from '../pages/projects/ProjectEditPage';
 import { TasksPage } from '../pages/projects/TasksPage';
 import { TimelinePage } from '../pages/projects/TimelinePage';
 import { ProgressPage } from '../pages/projects/ProgressPage';
+import { SitesPage } from '../pages/projects/SitesPage';
 
 // Materials
 import { MaterialsPage } from '../pages/materials/MaterialsPage';
@@ -36,6 +38,7 @@ import { WastagePage } from '../pages/materials/WastagePage';
 
 // Labour
 import { LabourPage } from '../pages/labour/LabourPage';
+import { SupervisorsPage } from '../pages/labour/SupervisorsPage';
 import { WorkersPage } from '../pages/labour/WorkersPage';
 import { WorkerDetailPage } from '../pages/labour/WorkerDetailPage';
 import { AttendancePage } from '../pages/labour/AttendancePage';
@@ -65,14 +68,11 @@ import { SiteEvidencePage } from '../pages/site/SiteEvidencePage';
 
 // Intelligence
 import { IntelligenceOverviewPage } from '../pages/intelligence/IntelligenceOverviewPage';
-import { PredictionsPage as OldPredictionsPage } from '../pages/intelligence/PredictionsPage';
 import { RiskRadarPage } from '../pages/intelligence/RiskRadarPage';
-import { RecommendationsPage } from '../pages/intelligence/RecommendationsPage';
-import { AIAssistantPage } from '../pages/intelligence/AIAssistantPage';
 import { ReadinessPage } from '../pages/intelligence/ReadinessPage';
 import { InsightsPage } from '../pages/intelligence/InsightsPage';
 
-// Predictive Intelligence Phase 9
+// Predictive Forecasting
 import { PredictionsPage as PredictionsCommandCenter } from '../pages/predictions/PredictionsPage';
 import { MaterialDemandPage } from '../pages/predictions/MaterialDemandPage';
 import { MaterialShortagePage } from '../pages/predictions/MaterialShortagePage';
@@ -113,6 +113,22 @@ export const AppRoutes = () => {
           }
         />
         <Route
+          path="/signup"
+          element={
+            <PublicOnlyRoute>
+              <SignUpPage />
+            </PublicOnlyRoute>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicOnlyRoute>
+              <SignUpPage />
+            </PublicOnlyRoute>
+          }
+        />
+        <Route
           path="/forgot-password"
           element={
             <PublicOnlyRoute>
@@ -132,7 +148,7 @@ export const AppRoutes = () => {
       >
         <Route path="/dashboard" element={<DashboardPage />} />
 
-        {/* Projects */}
+        {/* Projects & Sites */}
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/tasks" element={<TasksPage />} />
         <Route path="/projects/timeline" element={<TimelinePage />} />
@@ -140,6 +156,7 @@ export const AppRoutes = () => {
         <Route path="/projects/:projectId/edit" element={<ProjectEditPage />} />
         <Route path="/projects/:id/edit" element={<ProjectEditPage />} />
         <Route path="/projects/:id" element={<ProjectDetailPage />} />
+        <Route path="/sites" element={<SitesPage />} />
 
         {/* Materials */}
         <Route path="/materials" element={<MaterialsPage />} />
@@ -154,6 +171,7 @@ export const AppRoutes = () => {
 
         {/* Labour */}
         <Route path="/labour" element={<LabourPage />} />
+        <Route path="/labour/supervisors" element={<SupervisorsPage />} />
         <Route path="/labour/workers" element={<WorkersPage />} />
         <Route path="/labour/workers/:workerId" element={<WorkerDetailPage />} />
         <Route path="/labour/attendance" element={<AttendancePage />} />
@@ -188,7 +206,7 @@ export const AppRoutes = () => {
         <Route path="/site/evidence" element={<SiteEvidencePage />} />
         <Route path="/site/photos" element={<SiteEvidencePage />} />
 
-        {/* Intelligence */}
+        {/* Intelligence & Forecasting */}
         <Route path="/intelligence" element={<IntelligenceOverviewPage />} />
         <Route path="/intelligence/overview" element={<IntelligenceOverviewPage />} />
         <Route path="/intelligence/risk-radar" element={<RiskRadarPage />} />
@@ -196,10 +214,9 @@ export const AppRoutes = () => {
         <Route path="/intelligence/readiness" element={<ReadinessPage />} />
         <Route path="/intelligence/insights" element={<InsightsPage />} />
         <Route path="/intelligence/predictions" element={<PredictionsCommandCenter />} />
-        <Route path="/intelligence/recommendations" element={<RecommendationsPage />} />
-        <Route path="/intelligence/assistant" element={<AIAssistantPage />} />
+        <Route path="/intelligence/recommendations" element={<Navigate to="/intelligence/insights" replace />} />
 
-        {/* Predictive Intelligence Phase 9 Routes */}
+        {/* Forecasting Routes */}
         <Route path="/predictions" element={<PredictionsCommandCenter />} />
         <Route path="/predictions/overview" element={<PredictionsCommandCenter />} />
         <Route path="/predictions/material-demand" element={<MaterialDemandPage />} />

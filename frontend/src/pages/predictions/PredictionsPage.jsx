@@ -148,7 +148,7 @@ export const PredictionsPage = () => {
         <div>
           <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-400 uppercase tracking-widest mb-1.5">
             <Brain className="w-4 h-4 text-amber-400 animate-pulse" />
-            <span>Predictive Construction Intelligence • Phase 9</span>
+            <span>Predictive Construction Intelligence</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
             Predictive Command Center
@@ -350,7 +350,7 @@ export const PredictionsPage = () => {
                     ))
                   ) : (
                     <div className="text-[11px] text-slate-500 italic py-2">
-                      No critical signals for this horizon.
+                      No critical risks for this horizon.
                     </div>
                   )}
                 </div>

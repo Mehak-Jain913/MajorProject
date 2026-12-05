@@ -23,10 +23,24 @@ export const protect = async (req, res, next) => {
     }
 
     req.user = user;
+    req.managerId = user.id;
     next();
   } catch (err) {
     return res.status(401).json({ success: false, error: 'Invalid or expired authentication token.' });
   }
+};
+
+/**
+ * Restricts route access to authenticated Project Managers.
+ */
+export const requireProjectManager = (req, res, next) => {
+  if (!req.user || req.user.role !== 'ADMIN') {
+    return res.status(403).json({
+      success: false,
+      error: 'Access restricted to registered Project Managers.',
+    });
+  }
+  next();
 };
 
 /**

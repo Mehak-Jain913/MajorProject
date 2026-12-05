@@ -2,14 +2,14 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import app from './app.js';
 import { connectDB } from './config/db.js';
-import { ensureSeeded } from './seed/seedDatabase.js';
+import { User } from './models/User.js';
 
 const PORT = parseInt(process.env.PORT || '5000', 10);
 
 const startServer = async () => {
   try {
     await connectDB();
-    await ensureSeeded();
+    await User.syncIndexes();
 
     const server = app.listen(PORT, () => {
       console.log(`BuildOps API server listening on http://localhost:${PORT}`);

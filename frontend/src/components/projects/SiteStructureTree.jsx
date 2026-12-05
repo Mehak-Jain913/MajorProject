@@ -3,7 +3,7 @@ import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Building2, Layers, ChevronRight, ChevronDown, MapPin, Hash, CheckCircle2 } from 'lucide-react';
 
-export const SiteStructureTree = ({ projectName = 'Sunrise Heights', blocks = [], levels = [] }) => {
+export const SiteStructureTree = ({ projectName = 'Project Site', blocks = [], levels = [] }) => {
   const [expandedBlocks, setExpandedBlocks] = useState({
     [blocks[0]?.id || 'BLK-101']: true,
   });

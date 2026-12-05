@@ -8,9 +8,18 @@ import {
   TomorrowPlan,
   SiteAlert,
 } from '../models/SiteOperationsModels.js';
+import { Project } from '../models/ProjectModels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { generateUniqueId } from '../utils/idGenerator.js';
+import { createManagerNotification } from '../utils/notificationService.js';
 
-export const getSiteOperationsBootstrap = asyncHandler(async (_req, res) => {
+const resolveOwnedProject = async (managerId, projectId) => {
+  if (!projectId) return null;
+  return Project.findOne({ id: projectId, managerId });
+};
+
+export const getSiteOperationsBootstrap = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const [
     dailyReports,
     workProgress,
@@ -21,14 +30,14 @@ export const getSiteOperationsBootstrap = asyncHandler(async (_req, res) => {
     tomorrowPlans,
     siteAlerts,
   ] = await Promise.all([
-    DailyReport.find().sort({ date: -1 }),
-    WorkProgress.find().sort({ date: -1 }),
-    SiteIssue.find().sort({ createdAt: -1 }),
-    SafetyIncident.find().sort({ createdAt: -1 }),
-    SiteActivity.find().sort({ createdAt: -1 }),
-    SiteEvidence.find().sort({ createdAt: -1 }),
-    TomorrowPlan.find().sort({ createdAt: -1 }),
-    SiteAlert.find(),
+    DailyReport.find({ managerId }).sort({ date: -1 }),
+    WorkProgress.find({ managerId }).sort({ date: -1 }),
+    SiteIssue.find({ managerId }).sort({ createdAt: -1 }),
+    SafetyIncident.find({ managerId }).sort({ createdAt: -1 }),
+    SiteActivity.find({ managerId }).sort({ createdAt: -1 }),
+    SiteEvidence.find({ managerId }).sort({ createdAt: -1 }),
+    TomorrowPlan.find({ managerId }).sort({ createdAt: -1 }),
+    SiteAlert.find({ managerId }),
   ]);
 
   res.json({
@@ -47,37 +56,46 @@ export const getSiteOperationsBootstrap = asyncHandler(async (_req, res) => {
 });
 
 export const createDailyReport = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const reportData = req.body || {};
+
+  const projectObj = await resolveOwnedProject(managerId, reportData.projectId);
+  if (reportData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
   const dateStr = reportData.date || new Date().toISOString().split('T')[0];
   const reportNum = reportData.reportNumber || `DSR-${dateStr.replace(/-/g, '')}`;
-  const openIssues = await SiteIssue.countDocuments({ status: { $nin: ['Closed', 'Resolved'] } });
+  const openIssues = await SiteIssue.countDocuments({ managerId, status: { $nin: ['Closed', 'Resolved'] } });
 
   const report = await DailyReport.create({
-    id: reportData.id || `DSR-${Date.now()}`,
+    id: generateUniqueId('DSR'),
+    managerId,
     reportNumber: reportNum,
-    projectId: reportData.projectId || 'PRJ-001',
-    projectName: reportData.projectName || 'Sunrise Heights',
+    projectId: projectObj?.id || '',
+    projectName: projectObj?.name || reportData.projectName || 'Site',
     date: dateStr,
-    supervisorId: reportData.supervisorId || 'David Miller',
-    supervisorName: reportData.supervisorName || 'David Miller',
+    supervisorId: reportData.supervisorId || req.user.name,
+    supervisorName: reportData.supervisorName || req.user.name,
     weather: reportData.weather || 'Partly Cloudy',
     siteStatus: reportData.siteStatus || 'Operational',
-    workforcePresent: parseInt(reportData.workforcePresent, 10) || 103,
-    workforceRequired: parseInt(reportData.workforceRequired, 10) || 118,
+    workforcePresent: parseInt(reportData.workforcePresent, 10) || 0,
+    workforceRequired: parseInt(reportData.workforceRequired, 10) || 0,
     majorActivities: reportData.majorActivities || 'Daily construction activities execution.',
     completedWork: reportData.completedWork || '',
     materialConsumption: reportData.materialConsumption || [],
     equipmentUsed: reportData.equipmentUsed || '',
     openIssues,
-    safetySummary: reportData.safetySummary || 'Daily TBT conducted; zero major accidents.',
-    overallProgress: parseInt(reportData.overallProgress, 10) || 68,
+    safetySummary: reportData.safetySummary || 'Daily TBT conducted.',
+    overallProgress: parseInt(reportData.overallProgress, 10) || 0,
     remarks: reportData.remarks || '',
     tomorrowPlan: reportData.tomorrowPlan || '',
     status: 'Submitted',
   });
 
   const activity = await SiteActivity.create({
-    id: `ACT-${Date.now()}`,
+    id: generateUniqueId('ACT'),
+    managerId,
     projectId: report.projectId,
     timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
     type: 'Task Completed',
@@ -90,10 +108,13 @@ export const createDailyReport = asyncHandler(async (req, res) => {
 });
 
 export const updateDailyReport = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
+  const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
   const report = await DailyReport.findOneAndUpdate(
-    { $or: [{ id }, { reportNumber: id }] },
-    { $set: req.body || {} },
+    { $or: [{ id }, { reportNumber: id }], managerId },
+    { $set: updates },
     { new: true }
   );
 
@@ -105,14 +126,23 @@ export const updateDailyReport = asyncHandler(async (req, res) => {
 });
 
 export const upsertWorkProgress = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const progressData = req.body || {};
+  const projectObj = await resolveOwnedProject(managerId, progressData.projectId);
+  if (progressData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
   const planned = parseFloat(progressData.plannedQuantity) || 0;
   const completed = parseFloat(progressData.completedQuantity) || 0;
   const pct = planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0;
   const status = pct === 100 ? 'Completed' : progressData.status || 'In Progress';
   const date = progressData.date || new Date().toISOString().split('T')[0];
 
-  let progress = await WorkProgress.findOne({ taskId: progressData.taskId, date });
+  let progress = progressData.taskId
+    ? await WorkProgress.findOne({ managerId, taskId: progressData.taskId, date })
+    : null;
+
   if (progress) {
     progress.completedQuantity = completed;
     progress.progressPercentage = pct;
@@ -121,14 +151,15 @@ export const upsertWorkProgress = asyncHandler(async (req, res) => {
     await progress.save();
   } else {
     progress = await WorkProgress.create({
-      id: progressData.id || `WPR-${Date.now()}`,
-      projectId: progressData.projectId || 'PRJ-001',
-      projectName: progressData.projectName || 'Sunrise Heights',
+      id: generateUniqueId('WPR'),
+      managerId,
+      projectId: projectObj?.id || '',
+      projectName: projectObj?.name || '',
       blockId: progressData.blockId || '',
       blockName: progressData.blockName || 'Block A',
       levelId: progressData.levelId || '',
       levelName: progressData.levelName || 'Level 1',
-      taskId: progressData.taskId || `TSK-${Date.now()}`,
+      taskId: progressData.taskId || generateUniqueId('TSK'),
       taskName: progressData.taskName || 'Site Task',
       date,
       plannedQuantity: planned,
@@ -136,7 +167,7 @@ export const upsertWorkProgress = asyncHandler(async (req, res) => {
       unit: progressData.unit || 'sq.ft.',
       progressPercentage: pct,
       status,
-      supervisorId: progressData.supervisorId || 'David Miller',
+      supervisorId: progressData.supervisorId || req.user.name,
       remarks: progressData.remarks || '',
     });
   }
@@ -145,18 +176,25 @@ export const upsertWorkProgress = asyncHandler(async (req, res) => {
 });
 
 export const createSiteIssue = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const issueData = req.body || {};
   if (!issueData.title || !issueData.description) {
     return res.status(400).json({ success: false, error: 'Title and description are required.' });
   }
 
-  const count = await SiteIssue.countDocuments();
+  const projectObj = await resolveOwnedProject(managerId, issueData.projectId);
+  if (issueData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
+  const count = await SiteIssue.countDocuments({ managerId });
   const nextNum = 100 + count + 1;
   const issue = await SiteIssue.create({
-    id: issueData.id || `ISS-${nextNum}`,
-    issueCode: issueData.issueCode || `ISS-2026-${nextNum}`,
-    projectId: issueData.projectId || 'PRJ-001',
-    projectName: issueData.projectName || 'Sunrise Heights',
+    id: generateUniqueId('ISS'),
+    managerId,
+    issueCode: `ISS-${new Date().getFullYear()}-${nextNum}`,
+    projectId: projectObj?.id || '',
+    projectName: projectObj?.name || '',
     blockId: issueData.blockId || '',
     blockName: issueData.blockName || 'Block A',
     levelId: issueData.levelId || '',
@@ -168,7 +206,7 @@ export const createSiteIssue = asyncHandler(async (req, res) => {
     description: issueData.description,
     priority: issueData.priority || 'Medium',
     status: 'Open',
-    reportedBy: issueData.reportedBy || 'Site Supervisor',
+    reportedBy: issueData.reportedBy || req.user.name,
     assignedTo: issueData.assignedTo || 'Unassigned',
     reportedDate: new Date().toISOString().split('T')[0],
     dueDate: issueData.dueDate || new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
@@ -179,7 +217,8 @@ export const createSiteIssue = asyncHandler(async (req, res) => {
   });
 
   const activity = await SiteActivity.create({
-    id: `ACT-${Date.now()}`,
+    id: generateUniqueId('ACT'),
+    managerId,
     projectId: issue.projectId,
     timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
     type: 'Issue Reported',
@@ -188,14 +227,28 @@ export const createSiteIssue = asyncHandler(async (req, res) => {
     actor: issue.reportedBy,
   });
 
+  if (issue.priority === 'High' || issue.priority === 'Critical') {
+    await createManagerNotification({
+      managerId,
+      title: `${issue.priority} Priority Site Issue`,
+      message: `${issue.title}${projectObj ? ` at ${projectObj.name}` : ''}.`,
+      type: 'warning',
+      category: 'site',
+      link: '/site/issues',
+    });
+  }
+
   res.status(201).json({ success: true, data: { issue, activity } });
 });
 
 export const updateSiteIssue = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
+  const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
   const issue = await SiteIssue.findOneAndUpdate(
-    { $or: [{ id }, { issueCode: id }] },
-    { $set: req.body || {} },
+    { $or: [{ id }, { issueCode: id }], managerId },
+    { $set: updates },
     { new: true }
   );
 
@@ -207,18 +260,25 @@ export const updateSiteIssue = asyncHandler(async (req, res) => {
 });
 
 export const createSafetyIncident = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const incidentData = req.body || {};
   if (!incidentData.type || !incidentData.description) {
     return res.status(400).json({ success: false, error: 'Type and description are required.' });
   }
 
-  const count = await SafetyIncident.countDocuments();
+  const projectObj = await resolveOwnedProject(managerId, incidentData.projectId);
+  if (incidentData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
+  const count = await SafetyIncident.countDocuments({ managerId });
   const nextNum = 100 + count + 1;
   const incident = await SafetyIncident.create({
-    id: incidentData.id || `SAF-${nextNum}`,
-    incidentCode: incidentData.incidentCode || `SAF-2026-${nextNum}`,
-    projectId: incidentData.projectId || 'PRJ-001',
-    projectName: incidentData.projectName || 'Sunrise Heights',
+    id: generateUniqueId('SAF'),
+    managerId,
+    incidentCode: `SAF-${new Date().getFullYear()}-${nextNum}`,
+    projectId: projectObj?.id || '',
+    projectName: projectObj?.name || '',
     blockId: incidentData.blockId || '',
     blockName: incidentData.blockName || 'Block A',
     levelId: incidentData.levelId || '',
@@ -228,7 +288,7 @@ export const createSafetyIncident = asyncHandler(async (req, res) => {
     type: incidentData.type || 'Unsafe Condition',
     severity: incidentData.severity || 'Medium',
     description: incidentData.description,
-    reportedBy: incidentData.reportedBy || 'Safety Inspector',
+    reportedBy: incidentData.reportedBy || req.user.name,
     affectedWorkers: incidentData.affectedWorkers || 'None',
     immediateAction: incidentData.immediateAction || '',
     correctiveAction: incidentData.correctiveAction || '',
@@ -237,7 +297,8 @@ export const createSafetyIncident = asyncHandler(async (req, res) => {
   });
 
   const activity = await SiteActivity.create({
-    id: `ACT-${Date.now()}`,
+    id: generateUniqueId('ACT'),
+    managerId,
     projectId: incident.projectId,
     timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
     type: 'Inspection',
@@ -246,14 +307,26 @@ export const createSafetyIncident = asyncHandler(async (req, res) => {
     actor: incident.reportedBy,
   });
 
+  await createManagerNotification({
+    managerId,
+    title: `Safety Incident: ${incident.type}`,
+    message: `Severity ${incident.severity}: ${incident.description.slice(0, 100)}`,
+    type: 'warning',
+    category: 'safety',
+    link: '/site/safety',
+  });
+
   res.status(201).json({ success: true, data: { incident, activity } });
 });
 
 export const updateSafetyIncident = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
+  const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
   const incident = await SafetyIncident.findOneAndUpdate(
-    { $or: [{ id }, { incidentCode: id }] },
-    { $set: req.body || {} },
+    { $or: [{ id }, { incidentCode: id }], managerId },
+    { $set: updates },
     { new: true }
   );
 
@@ -265,15 +338,22 @@ export const updateSafetyIncident = asyncHandler(async (req, res) => {
 });
 
 export const createSiteActivity = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const activityData = req.body || {};
+  const projectObj = await resolveOwnedProject(managerId, activityData.projectId);
+  if (activityData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
   const activity = await SiteActivity.create({
-    id: activityData.id || `ACT-${Date.now()}`,
-    projectId: activityData.projectId || 'PRJ-001',
+    id: generateUniqueId('ACT'),
+    managerId,
+    projectId: projectObj?.id || '',
     timestamp: activityData.timestamp || new Date().toISOString().replace('T', ' ').slice(0, 16),
     type: activityData.type || 'Other',
     title: activityData.title || 'Site Event',
     description: activityData.description || '',
-    actor: activityData.actor || 'Site Supervisor',
+    actor: activityData.actor || req.user.name,
     relatedEntityType: activityData.relatedEntityType || '',
     relatedEntityId: activityData.relatedEntityId || '',
   });
@@ -282,11 +362,18 @@ export const createSiteActivity = asyncHandler(async (req, res) => {
 });
 
 export const addSiteEvidence = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const evidenceData = req.body || {};
+  const projectObj = await resolveOwnedProject(managerId, evidenceData.projectId);
+  if (evidenceData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
   const evidence = await SiteEvidence.create({
-    id: evidenceData.id || `EVI-${Date.now()}`,
-    projectId: evidenceData.projectId || 'PRJ-001',
-    projectName: evidenceData.projectName || 'Sunrise Heights',
+    id: generateUniqueId('EVI'),
+    managerId,
+    projectId: projectObj?.id || '',
+    projectName: projectObj?.name || '',
     blockId: evidenceData.blockId || '',
     blockName: evidenceData.blockName || 'Block A',
     levelId: evidenceData.levelId || '',
@@ -296,11 +383,9 @@ export const addSiteEvidence = asyncHandler(async (req, res) => {
     type: evidenceData.type || 'Progress',
     title: evidenceData.title || 'Site Progress Photo',
     description: evidenceData.description || '',
-    imageUrl:
-      evidenceData.imageUrl ||
-      'https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?auto=format&fit=crop&w=800&q=80',
+    imageUrl: evidenceData.imageUrl || '',
     capturedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-    capturedBy: evidenceData.capturedBy || 'Site Inspector',
+    capturedBy: evidenceData.capturedBy || req.user.name,
     tags: evidenceData.tags || ['Progress', 'Site Photo'],
   });
 
@@ -308,11 +393,18 @@ export const addSiteEvidence = asyncHandler(async (req, res) => {
 });
 
 export const createTomorrowPlan = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const planData = req.body || {};
+  const projectObj = await resolveOwnedProject(managerId, planData.projectId);
+  if (planData.projectId && !projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
   const plan = await TomorrowPlan.create({
-    id: planData.id || `TMP-${Date.now()}`,
-    projectId: planData.projectId || 'PRJ-001',
-    projectName: planData.projectName || 'Sunrise Heights',
+    id: generateUniqueId('TMP'),
+    managerId,
+    projectId: projectObj?.id || '',
+    projectName: projectObj?.name || '',
     blockId: planData.blockId || '',
     blockName: planData.blockName || 'Block A',
     levelId: planData.levelId || '',
@@ -320,15 +412,15 @@ export const createTomorrowPlan = asyncHandler(async (req, res) => {
     taskId: planData.taskId || '',
     taskName: planData.taskName || 'Planned Task',
     date: planData.date || new Date(Date.now() + 86400000).toISOString().split('T')[0],
-    requiredWorkforce: parseInt(planData.requiredWorkforce, 10) || 25,
-    availableWorkforce: parseInt(planData.availableWorkforce, 10) || 25,
+    requiredWorkforce: parseInt(planData.requiredWorkforce, 10) || 0,
+    availableWorkforce: parseInt(planData.availableWorkforce, 10) || 0,
     labourReadiness: planData.labourReadiness || '100%',
-    requiredMaterial: planData.requiredMaterial || 'Cement 200 bags',
+    requiredMaterial: planData.requiredMaterial || '',
     expectedMaterial: planData.expectedMaterial || 'In Stock',
     materialReadiness: planData.materialReadiness || '100%',
     openDependency: planData.openDependency || 'None',
     overallReadiness: planData.overallReadiness || 'Ready',
-    supervisor: planData.supervisor || 'David Miller',
+    supervisor: planData.supervisor || req.user.name,
   });
 
   res.status(201).json({ success: true, data: { plan } });

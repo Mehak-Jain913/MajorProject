@@ -20,7 +20,7 @@ export const IntelligencePage = () => {
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">Construction Intelligence</h1>
         <p className="text-sm text-slate-500 mt-0.5">
-          Derived operational signals from project, resource and site data.
+          Derived operational insights from project, resource and site data.
         </p>
       </div>
 
@@ -56,7 +56,7 @@ export const IntelligencePage = () => {
 
           <div className="p-3 bg-amber-500/20 rounded-lg border border-amber-500/40 flex flex-col items-center justify-center">
             <Sparkles className="w-5 h-5 text-amber-300 mb-1" />
-            <span className="text-xs font-bold text-amber-300">Operational Signals</span>
+            <span className="text-xs font-bold text-amber-300">Operational Insights</span>
             <span className="text-[10px] text-amber-200/80">Risk Radar & Insights</span>
           </div>
         </div>
@@ -67,13 +67,13 @@ export const IntelligencePage = () => {
         <ReadinessBreakdown readinessData={readinessIntelligence} />
       </section>
 
-      {/* HIGH PRIORITY RISK SIGNALS */}
+      {/* HIGH PRIORITY RISK INDICATORS */}
       <section>
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-500" />
-              Active Construction Risk Signals
+              Active Construction Risk Indicators
             </h2>
             <p className="text-xs text-slate-500">Derived from live schedule variance, low stock, trade shortages, delayed POs, and open issues</p>
           </div>

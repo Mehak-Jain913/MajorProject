@@ -1,7 +1,10 @@
 import { Router } from 'express';
-import { protect } from '../middleware/authMiddleware.js';
+import { protect, requireProjectManager } from '../middleware/authMiddleware.js';
 import {
   getMaterialsBootstrap,
+  createMaterial,
+  updateMaterial,
+  deleteMaterial,
   recordStockIn,
   issueMaterial,
   createMaterialRequest,
@@ -12,9 +15,12 @@ import {
 
 const router = Router();
 
-router.use(protect);
+router.use(protect, requireProjectManager);
 
 router.get('/bootstrap', getMaterialsBootstrap);
+router.post('/', createMaterial);
+router.put('/:id', updateMaterial);
+router.delete('/:id', deleteMaterial);
 router.post('/stock-in', recordStockIn);
 router.post('/issue', issueMaterial);
 router.post('/requests', createMaterialRequest);

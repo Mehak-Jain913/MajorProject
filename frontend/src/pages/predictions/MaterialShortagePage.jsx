@@ -13,7 +13,7 @@ export const MaterialShortagePage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-red-600 uppercase tracking-wider mb-1">
           <AlertTriangle className="w-4 h-4 text-red-500" />
-          <span>Material Shortage Risk Intelligence • Phase 9</span>
+          <span>Material Shortage Risk Intelligence</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Material Shortage Prediction

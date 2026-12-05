@@ -6,19 +6,24 @@ import {
   Productivity,
   LabourMeta,
 } from '../models/LabourModels.js';
+import { Project } from '../models/ProjectModels.js';
+import { Site } from '../models/SiteModel.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { generateUniqueId } from '../utils/idGenerator.js';
+import { createManagerNotification } from '../utils/notificationService.js';
 
-export const getLabourBootstrap = asyncHandler(async (_req, res) => {
+export const getLabourBootstrap = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const [workers, contractors, attendance, allocations, productivity, costsDoc, alertsDoc, intelDoc] =
     await Promise.all([
-      Worker.find().sort({ createdAt: -1 }),
-      Contractor.find(),
-      Attendance.find().sort({ date: -1 }),
-      Allocation.find().sort({ createdAt: -1 }),
-      Productivity.find(),
-      LabourMeta.findOne({ key: 'costs' }),
-      LabourMeta.findOne({ key: 'alerts' }),
-      LabourMeta.findOne({ key: 'intelligence' }),
+      Worker.find({ managerId }).sort({ createdAt: -1 }),
+      Contractor.find({ managerId }).sort({ createdAt: -1 }),
+      Attendance.find({ managerId }).sort({ date: -1 }),
+      Allocation.find({ managerId }).sort({ createdAt: -1 }),
+      Productivity.find({ managerId }),
+      LabourMeta.findOne({ managerId, key: 'costs' }),
+      LabourMeta.findOne({ managerId, key: 'alerts' }),
+      LabourMeta.findOne({ managerId, key: 'intelligence' }),
     ]);
 
   res.json({
@@ -36,43 +41,185 @@ export const getLabourBootstrap = asyncHandler(async (_req, res) => {
   });
 });
 
-export const createWorker = asyncHandler(async (req, res) => {
+export const createContractor = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const data = req.body || {};
-  if (!data.name) {
+  if (!data.name || !String(data.name).trim()) {
+    return res.status(400).json({ success: false, error: 'Contractor name is required.' });
+  }
+
+  const contractor = await Contractor.create({
+    id: generateUniqueId('CTR'),
+    managerId,
+    name: String(data.name).trim(),
+    contactPerson: String(data.contactPerson || '').trim(),
+    phone: String(data.phone || '').trim(),
+    specialty: String(data.specialty || 'General Civil').trim(),
+    status: data.status || 'Active',
+  });
+
+  res.status(201).json({ success: true, data: { contractor } });
+});
+
+export const createWorker = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const data = req.body || {};
+  if (!data.name || !String(data.name).trim()) {
     return res.status(400).json({ success: false, error: 'Worker name is required.' });
   }
 
-  const count = await Worker.countDocuments();
-  const nextCode = data.id || `WRK-${1000 + count + 1}`;
-  const contractorObj =
-    (await Contractor.findOne({ id: data.contractorId })) || (await Contractor.findOne());
+  let projectObj = null;
+  if (data.projectId) {
+    projectObj = await Project.findOne({ id: data.projectId, managerId });
+    if (!projectObj) {
+      return res.status(404).json({ success: false, error: 'Assigned project not found in your workspace.' });
+    }
+  }
+
+  let siteObj = null;
+  if (data.siteId) {
+    siteObj = await Site.findOne({ id: data.siteId, managerId });
+    if (!siteObj) {
+      return res.status(404).json({ success: false, error: 'Assigned site not found in your workspace.' });
+    }
+  }
+
+  let contractorObj = null;
+  if (data.contractorId) {
+    contractorObj = await Contractor.findOne({ id: data.contractorId, managerId });
+    if (!contractorObj) {
+      return res.status(404).json({ success: false, error: 'Contractor not found in your workspace.' });
+    }
+  }
+
+  const count = await Worker.countDocuments({ managerId });
+  const id = generateUniqueId('WRK');
+  const employeeCode = String(data.employeeCode || `WRK-${1000 + count + 1}`).trim();
 
   const worker = await Worker.create({
-    id: nextCode,
-    employeeCode: data.employeeCode || nextCode,
-    name: data.name,
-    phone: data.phone || '+91 98765-00000',
+    id,
+    managerId,
+    employeeCode,
+    name: String(data.name).trim(),
+    phone: String(data.phone || '').trim(),
     trade: data.trade || 'Mason',
     skillLevel: data.skillLevel || 'Skilled',
-    contractorId: data.contractorId || contractorObj?.id || 'CTR-101',
-    contractorName: contractorObj?.name || 'Shree Build Contractors',
-    projectId: data.projectId || 'PRJ-001',
-    projectName: data.projectName || 'Sunrise Heights',
+    contractorId: contractorObj?.id || '',
+    contractorName: contractorObj?.name || data.contractorName || 'Direct Hire',
+    projectId: projectObj?.id || '',
+    projectName: projectObj?.name || '',
+    siteId: siteObj?.id || '',
+    siteName: siteObj?.name || '',
     status: data.status || 'Active',
     joiningDate: data.joiningDate || new Date().toISOString().split('T')[0],
     dailyRate: parseFloat(data.dailyRate) || 850,
     overtimeRate: parseFloat(data.overtimeRate) || 140,
-    emergencyContact: data.emergencyContact || '+91 98765-99999',
+    emergencyContact: String(data.emergencyContact || '').trim(),
+  });
+
+  if (projectObj) {
+    const activeCount = await Worker.countDocuments({ managerId, projectId: projectObj.id, status: 'Active' });
+    await Project.updateOne({ id: projectObj.id, managerId }, { $set: { workersOnSite: activeCount } });
+  }
+
+  await createManagerNotification({
+    managerId,
+    title: 'Worker Registered',
+    message: `${worker.name} (${worker.trade}) added to your workforce directory.`,
+    type: 'success',
+    category: 'labour',
+    link: `/labour/workers/${worker.id}`,
   });
 
   res.status(201).json({ success: true, data: { worker } });
 });
 
-export const markAttendance = asyncHandler(async (req, res) => {
-  const data = req.body || {};
-  const workerObj = (await Worker.findOne({ id: data.workerId })) || (await Worker.findOne());
-  if (!workerObj) {
+export const updateWorker = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const { id } = req.params;
+  const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
+  const existing = await Worker.findOne({ id, managerId });
+  if (!existing) {
     return res.status(404).json({ success: false, error: 'Worker not found.' });
+  }
+
+  if (updates.projectId !== undefined) {
+    if (updates.projectId) {
+      const project = await Project.findOne({ id: updates.projectId, managerId });
+      if (!project) {
+        return res.status(404).json({ success: false, error: 'Assigned project not found in your workspace.' });
+      }
+      updates.projectName = project.name;
+    } else {
+      updates.projectName = '';
+    }
+  }
+
+  if (updates.siteId !== undefined) {
+    if (updates.siteId) {
+      const site = await Site.findOne({ id: updates.siteId, managerId });
+      if (!site) {
+        return res.status(404).json({ success: false, error: 'Assigned site not found in your workspace.' });
+      }
+      updates.siteName = site.name;
+    } else {
+      updates.siteName = '';
+    }
+  }
+
+  if (updates.contractorId !== undefined) {
+    if (updates.contractorId) {
+      const contractor = await Contractor.findOne({ id: updates.contractorId, managerId });
+      if (!contractor) {
+        return res.status(404).json({ success: false, error: 'Contractor not found in your workspace.' });
+      }
+      updates.contractorName = contractor.name;
+    } else {
+      updates.contractorName = updates.contractorName || 'Direct Hire';
+    }
+  }
+
+  const worker = await Worker.findOneAndUpdate(
+    { id, managerId },
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
+
+  res.json({ success: true, data: { worker } });
+});
+
+export const deleteWorker = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const { id } = req.params;
+
+  const worker = await Worker.findOneAndDelete({ id, managerId });
+  if (!worker) {
+    return res.status(404).json({ success: false, error: 'Worker not found.' });
+  }
+
+  await Attendance.deleteMany({ managerId, workerId: id });
+  res.json({ success: true, data: { deletedId: id } });
+});
+
+export const markAttendance = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const data = req.body || {};
+
+  const workerObj = await Worker.findOne({ id: data.workerId, managerId });
+  if (!workerObj) {
+    return res.status(404).json({ success: false, error: 'Worker not found in your workspace.' });
+  }
+
+  let projectId = workerObj.projectId || '';
+  let projectName = workerObj.projectName || '';
+  if (data.projectId) {
+    const projectObj = await Project.findOne({ id: data.projectId, managerId });
+    if (!projectObj) {
+      return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+    }
+    projectId = projectObj.id;
+    projectName = projectObj.name;
   }
 
   const date = data.date || new Date().toISOString().split('T')[0];
@@ -80,12 +227,13 @@ export const markAttendance = asyncHandler(async (req, res) => {
   const overtime = data.status === 'Present' ? Math.max(0, workingHours - 8.0) : 0;
 
   const entryPayload = {
+    managerId,
     date,
     workerId: workerObj.id,
     workerName: workerObj.name,
     trade: workerObj.trade,
-    projectId: data.projectId || workerObj.projectId,
-    projectName: data.projectName || workerObj.projectName,
+    projectId,
+    projectName,
     blockName: data.blockName || 'Block A',
     levelName: data.levelName || 'Level 1',
     status: data.status || 'Present',
@@ -95,13 +243,13 @@ export const markAttendance = asyncHandler(async (req, res) => {
     overtime: Math.round(overtime * 10) / 10,
   };
 
-  let entry = await Attendance.findOne({ workerId: workerObj.id, date });
+  let entry = await Attendance.findOne({ managerId, workerId: workerObj.id, date });
   if (entry) {
     Object.assign(entry, entryPayload);
     await entry.save();
   } else {
     entry = await Attendance.create({
-      id: data.id || `ATT-${Date.now()}`,
+      id: generateUniqueId('ATT'),
       ...entryPayload,
     });
   }
@@ -110,13 +258,24 @@ export const markAttendance = asyncHandler(async (req, res) => {
 });
 
 export const createAllocation = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const data = req.body || {};
 
+  if (!data.projectId || !data.trade) {
+    return res.status(400).json({ success: false, error: 'Project and trade are required.' });
+  }
+
+  const projectObj = await Project.findOne({ id: data.projectId, managerId });
+  if (!projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
   const existingConflict = await Allocation.findOne({
-    projectId: data.projectId,
-    blockId: data.blockId,
-    levelId: data.levelId,
-    shift: data.shift,
+    managerId,
+    projectId: projectObj.id,
+    blockId: data.blockId || '',
+    levelId: data.levelId || '',
+    shift: data.shift || 'Morning',
     trade: data.trade,
   });
 
@@ -131,12 +290,13 @@ export const createAllocation = asyncHandler(async (req, res) => {
   const allocWorkers = parseInt(data.allocatedWorkers, 10) || reqWorkers;
 
   const allocation = await Allocation.create({
-    id: data.id || `ALC-${Date.now()}`,
-    projectId: data.projectId || 'PRJ-001',
-    projectName: data.projectName || 'Sunrise Heights',
-    blockId: data.blockId || 'BLK-101',
+    id: generateUniqueId('ALC'),
+    managerId,
+    projectId: projectObj.id,
+    projectName: projectObj.name,
+    blockId: data.blockId || '',
     blockName: data.blockName || 'Block A',
-    levelId: data.levelId || 'LVL-101',
+    levelId: data.levelId || '',
     levelName: data.levelName || 'Level 1',
     taskId: data.taskId || '',
     taskName: data.taskName || 'Site Activity',
@@ -144,7 +304,7 @@ export const createAllocation = asyncHandler(async (req, res) => {
     requiredWorkers: reqWorkers,
     allocatedWorkers: allocWorkers,
     assignedWorkerIds: data.assignedWorkerIds || [],
-    supervisor: data.supervisor || 'David Miller',
+    supervisor: data.supervisor || req.user.name,
     shift: data.shift || 'Morning',
     date: data.date || new Date().toISOString().split('T')[0],
     status: allocWorkers < reqWorkers ? 'Shortage' : 'Assigned',
@@ -154,8 +314,15 @@ export const createAllocation = asyncHandler(async (req, res) => {
 });
 
 export const updateAllocation = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
-  const allocation = await Allocation.findOneAndUpdate({ id }, { $set: req.body || {} }, { new: true });
+  const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
+  const allocation = await Allocation.findOneAndUpdate(
+    { id, managerId },
+    { $set: updates },
+    { new: true }
+  );
 
   if (!allocation) {
     return res.status(404).json({ success: false, error: 'Allocation not found.' });

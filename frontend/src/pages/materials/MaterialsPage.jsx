@@ -1,30 +1,26 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { AlertCard } from '../../components/ui/AlertCard';
-import { InsightCard } from '../../components/ui/InsightCard';
 import { InventoryTable } from '../../components/materials/InventoryTable';
+import { AddMaterialModal } from '../../components/materials/AddMaterialModal';
 import { StockInModal } from '../../components/materials/StockInModal';
 import { StockIssueModal } from '../../components/materials/StockIssueModal';
 import { MaterialRequestModal } from '../../components/materials/MaterialRequestModal';
 import { useMaterials } from '../../hooks/useMaterials';
 import { useProjects } from '../../hooks/useProjects';
-import { useRole } from '../../hooks/useRole';
-import { formatLakhs } from '../../utils/formatters';
 import {
   Warehouse,
   PackagePlus,
   ArrowRight,
   FileText,
   ShieldAlert,
-  Sparkles,
   PieChart,
   Package,
-  AlertTriangle,
   Clock,
   TrendingDown,
+  Plus,
 } from 'lucide-react';
 
 export const materialTabs = [
@@ -37,21 +33,54 @@ export const materialTabs = [
 ];
 
 export const MaterialsPage = () => {
-  const navigate = useNavigate();
-  const { materials, inventory, requests, alerts, intelligence, costSnapshot } = useMaterials();
+  const { materials, inventory, requests, alerts } = useMaterials();
   const { projects } = useProjects();
-  const { role } = useRole();
 
+  const [isAddMaterialOpen, setIsAddMaterialOpen] = useState(false);
   const [isStockInOpen, setIsStockInOpen] = useState(false);
   const [isStockIssueOpen, setIsStockIssueOpen] = useState(false);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
 
-  // Derive metrics dynamically from dataset
-  const totalMaterials = materials.length || 24;
+  const totalMaterials = materials.length;
   const inStockCount = inventory.filter((i) => i.status === 'Healthy').length;
   const lowStockCount = inventory.filter((i) => i.status === 'Low Stock' || i.status === 'Monitor').length;
   const criticalCount = inventory.filter((i) => i.status === 'Critical' || i.status === 'Out of Stock').length;
   const pendingRequestsCount = requests.filter((r) => r.status === 'Pending Approval').length;
+
+  const totalInventoryValue = inventory.reduce(
+    (sum, item) => sum + (Number(item.quantityAvailable) || 0) * (Number(item.unitPrice) || 0),
+    0
+  );
+  const totalValueLakhs = Math.round((totalInventoryValue / 100000) * 100) / 100;
+
+  // Dynamic category breakdown from live inventory
+  const categoryColors = ['bg-amber-500', 'bg-slate-800', 'bg-emerald-500', 'bg-blue-500', 'bg-rose-500'];
+  const categoryMap = new Map();
+  inventory.forEach((item) => {
+    const cat = item.category || 'Other';
+    const val = (Number(item.quantityAvailable) || 0) * (Number(item.unitPrice) || 0);
+    categoryMap.set(cat, (categoryMap.get(cat) || 0) + val);
+  });
+  const categoryBreakdown = Array.from(categoryMap.entries()).map(([name, val], idx) => ({
+    name,
+    amountLakhs: Math.round((val / 100000) * 100) / 100,
+    percentage: totalInventoryValue > 0 ? Math.round((val / totalInventoryValue) * 100) : 0,
+    color: categoryColors[idx % categoryColors.length],
+  }));
+
+  // Derive live low-stock alerts from inventory
+  const derivedAlerts =
+    alerts.length > 0
+      ? alerts
+      : inventory
+          .filter((i) => i.status === 'Critical' || i.status === 'Out of Stock' || i.status === 'Low Stock')
+          .map((i) => ({
+            id: `ALT-${i.id}`,
+            title: `${i.status}: ${i.materialName}`,
+            description: `${i.quantityAvailable} ${i.unit} remaining at ${i.projectName || 'site'} (Reorder level: ${i.reorderLevel || 0}).`,
+            severity: i.status === 'Critical' || i.status === 'Out of Stock' ? 'critical' : 'warning',
+            category: i.category || 'Materials',
+          }));
 
   return (
     <div className="space-y-6">
@@ -64,7 +93,7 @@ export const MaterialsPage = () => {
             </span>
             <span className="text-xs text-slate-400">•</span>
             <span className="text-xs font-semibold text-slate-500">
-              {totalMaterials} Tracked SKUs
+              {totalMaterials} Catalog SKUs
             </span>
           </div>
 
@@ -72,12 +101,21 @@ export const MaterialsPage = () => {
             Material Management
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitor construction materials, inventory and consumption.
+            Add materials, update stock, track incoming/outgoing movements, requests, and wastage.
           </p>
         </div>
 
-        {/* Quick Action Buttons */}
+        {/* Action Buttons */}
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={Plus}
+            onClick={() => setIsAddMaterialOpen(true)}
+          >
+            Add Material
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -107,7 +145,7 @@ export const MaterialsPage = () => {
         </div>
       </div>
 
-      {/* 2. SUMMARY METRICS BAR (6 KPI Cards) */}
+      {/* 2. SUMMARY METRICS BAR */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs">
           <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
@@ -126,7 +164,7 @@ export const MaterialsPage = () => {
           <div className="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-0.5">
             {inStockCount}
           </div>
-          <span className="text-[11px] text-emerald-700 font-semibold block">● Healthy Level</span>
+          <span className="text-[11px] text-emerald-700 font-semibold block">Healthy Level</span>
         </div>
 
         <div className="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs">
@@ -164,32 +202,35 @@ export const MaterialsPage = () => {
             Material Value
           </span>
           <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-            ₹24.6 L
+            ₹{totalValueLakhs} L
           </div>
           <span className="text-[11px] text-slate-500 block">Store Valuation</span>
         </div>
       </div>
 
-      {/* 3. MATERIAL ALERTS & INTELLIGENCE PREVIEW (2 COLUMNS) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2-Cols: Low Stock Alerts */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card
-            header={
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-5 h-5 text-red-600" />
-                  <h3 className="text-base font-bold text-slate-900">Low Stock & Material Alerts</h3>
-                </div>
-                <Badge variant="danger" size="sm">
-                  {alerts.length} Operational Flags
-                </Badge>
+      {/* 3. MATERIAL ALERTS & COST SNAPSHOT */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card
+          header={
+            <div className="flex items-center justify-between w-full">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-red-600" />
+                <h3 className="text-base font-bold text-slate-900">Low Stock & Material Alerts</h3>
               </div>
-            }
-            subtitle="Immediate reorder requirements to prevent site work stoppages."
-          >
+              <Badge variant={derivedAlerts.length > 0 ? 'danger' : 'emerald'} size="sm">
+                {derivedAlerts.length} {derivedAlerts.length === 1 ? 'Flag' : 'Flags'}
+              </Badge>
+            </div>
+          }
+          subtitle="Immediate reorder requirements to prevent site work stoppages."
+        >
+          {derivedAlerts.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-400">
+              No low-stock alerts right now. Add materials or record stock levels to track inventory thresholds.
+            </p>
+          ) : (
             <div className="space-y-3">
-              {alerts.map((alt) => (
+              {derivedAlerts.map((alt) => (
                 <AlertCard
                   key={alt.id}
                   title={alt.title}
@@ -201,29 +242,33 @@ export const MaterialsPage = () => {
                 />
               ))}
             </div>
-          </Card>
+          )}
+        </Card>
 
-          {/* Material Cost Snapshot Bar */}
-          <Card
-            header={
-              <div className="flex items-center gap-2">
-                <PieChart className="w-5 h-5 text-slate-800" />
-                <h3 className="text-base font-bold text-slate-900">Material Cost Snapshot</h3>
-              </div>
-            }
-            subtitle="Store value distribution across major construction head categories."
-          >
+        <Card
+          header={
+            <div className="flex items-center gap-2">
+              <PieChart className="w-5 h-5 text-slate-800" />
+              <h3 className="text-base font-bold text-slate-900">Material Cost Snapshot</h3>
+            </div>
+          }
+          subtitle="Store value distribution across material categories."
+        >
+          {categoryBreakdown.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-400">
+              No inventory valuation data yet. Add materials and record Stock In to view cost distribution.
+            </p>
+          ) : (
             <div className="space-y-3">
               <div className="flex items-baseline justify-between text-xs">
                 <span className="font-bold text-slate-700">Total Store Material Value:</span>
                 <span className="text-base font-extrabold text-slate-900">
-                  ₹{costSnapshot.totalMaterialValueLakhs} Lakhs
+                  ₹{totalValueLakhs} Lakhs
                 </span>
               </div>
 
-              {/* Stacked Bar */}
               <div className="w-full h-3 rounded-full bg-slate-100 flex overflow-hidden">
-                {costSnapshot.breakdown.map((item, idx) => (
+                {categoryBreakdown.map((item, idx) => (
                   <div
                     key={idx}
                     className={`${item.color} h-full`}
@@ -233,9 +278,8 @@ export const MaterialsPage = () => {
                 ))}
               </div>
 
-              {/* Legend Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] pt-2">
-                {costSnapshot.breakdown.map((item, idx) => (
+                {categoryBreakdown.map((item, idx) => (
                   <div key={idx} className="flex items-center gap-1.5">
                     <span className={`w-2.5 h-2.5 rounded-full ${item.color} shrink-0`} />
                     <span className="text-slate-600 truncate">{item.name}:</span>
@@ -244,34 +288,8 @@ export const MaterialsPage = () => {
                 ))}
               </div>
             </div>
-          </Card>
-        </div>
-
-        {/* Right 1-Col: Material Intelligence Preview */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>Material Intelligence</span>
-            </h3>
-            <Badge variant="amber" size="sm">
-              Intelligence Preview
-            </Badge>
-          </div>
-
-          {intelligence.map((ins) => (
-            <InsightCard
-              key={ins.id}
-              type={ins.badgeLabel}
-              title={ins.title}
-              description={ins.description}
-              confidence={ins.confidence}
-              recommendation={ins.recommendation}
-              impact={ins.impact}
-              onApply={() => setIsRequestOpen(true)}
-            />
-          ))}
-        </div>
+          )}
+        </Card>
       </div>
 
       {/* 4. CURRENT INVENTORY TABLE */}
@@ -283,6 +301,7 @@ export const MaterialsPage = () => {
       />
 
       {/* MODALS */}
+      <AddMaterialModal isOpen={isAddMaterialOpen} onClose={() => setIsAddMaterialOpen(false)} />
       <StockInModal isOpen={isStockInOpen} onClose={() => setIsStockInOpen(false)} />
       <StockIssueModal isOpen={isStockIssueOpen} onClose={() => setIsStockIssueOpen(false)} />
       <MaterialRequestModal isOpen={isRequestOpen} onClose={() => setIsRequestOpen(false)} />

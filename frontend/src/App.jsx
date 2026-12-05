@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './hooks/useAuth';
 import { RoleProvider } from './hooks/useRole';
 import { ToastProvider } from './hooks/useToast';
+import { NotificationProvider } from './hooks/useNotifications';
 import { ProjectProvider } from './hooks/useProjects';
 import { MaterialProvider } from './hooks/useMaterials';
 import { LabourProvider } from './hooks/useLabour';
@@ -18,25 +19,26 @@ export default function App() {
       <AuthProvider>
         <RoleProvider>
           <ToastProvider>
-            <ProjectProvider>
-              <MaterialProvider>
-                <LabourProvider>
-                  <ProcurementProvider>
-                    <SiteOperationsProvider>
-                      <AnalyticsProvider>
-                        <PredictionProvider>
-                          <AppRoutes />
-                        </PredictionProvider>
-                      </AnalyticsProvider>
-                    </SiteOperationsProvider>
-                  </ProcurementProvider>
-                </LabourProvider>
-              </MaterialProvider>
-            </ProjectProvider>
+            <NotificationProvider>
+              <ProjectProvider>
+                <MaterialProvider>
+                  <LabourProvider>
+                    <ProcurementProvider>
+                      <SiteOperationsProvider>
+                        <AnalyticsProvider>
+                          <PredictionProvider>
+                            <AppRoutes />
+                          </PredictionProvider>
+                        </AnalyticsProvider>
+                      </SiteOperationsProvider>
+                    </ProcurementProvider>
+                  </LabourProvider>
+                </MaterialProvider>
+              </ProjectProvider>
+            </NotificationProvider>
           </ToastProvider>
         </RoleProvider>
       </AuthProvider>
     </BrowserRouter>
   );
 }
-

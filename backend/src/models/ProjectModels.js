@@ -4,12 +4,14 @@ import { createSchemaOptions } from './schemaOptions.js';
 const projectSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     code: { type: String, required: true, index: true },
     name: { type: String, required: true, trim: true },
     client: { type: String, default: 'Client N/A' },
     location: { type: String, default: '' },
     type: { type: String, default: 'Residential' },
-    manager: { type: String, default: 'Sarah Jenkins' },
+    manager: { type: String, default: '' },
+    supervisorIds: { type: [String], default: [] },
     startDate: { type: String, default: '' },
     targetDate: { type: String, default: '' },
     budget: { type: Number, default: 0 },
@@ -25,6 +27,7 @@ const projectSchema = new mongoose.Schema(
 const blockSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     name: { type: String, required: true },
     type: { type: String, default: 'Main Structure' },
@@ -35,6 +38,7 @@ const blockSchema = new mongoose.Schema(
 const levelSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     blockId: { type: String, required: true, index: true },
     name: { type: String, required: true },
     order: { type: Number, default: 1 },
@@ -46,6 +50,7 @@ const levelSchema = new mongoose.Schema(
 const phaseSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     name: { type: String, required: true },
     plannedProgress: { type: Number, default: 0 },
@@ -59,6 +64,7 @@ const phaseSchema = new mongoose.Schema(
 const milestoneSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     name: { type: String, required: true },
     status: { type: String, default: 'Upcoming' },
@@ -72,6 +78,7 @@ const milestoneSchema = new mongoose.Schema(
 const taskSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     blockId: { type: String, default: '' },
     levelId: { type: String, default: '' },
@@ -87,6 +94,7 @@ const taskSchema = new mongoose.Schema(
 const projectActivitySchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     timestamp: { type: String, default: '' },
     actor: { type: String, default: 'System' },

@@ -14,7 +14,7 @@ export const PredictionHistoryPage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-600 uppercase tracking-wider mb-1">
           <History className="w-4 h-4 text-amber-500" />
-          <span>Model Evaluation & Historical Snapshots • Phase 9</span>
+          <span>Model Evaluation &amp; Historical Snapshots</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Prediction History & Snapshots
@@ -32,7 +32,7 @@ export const PredictionHistoryPage = () => {
             Model Snapshot Architecture Note:
           </span>
           <p className="text-slate-300 leading-relaxed">
-            In Phase 9, prediction snapshots are rendered dynamically from deterministic rule calculations. When Spring Boot persistence and Python ML services are connected in future phases, this table will render stored snapshot records and historical accuracy drift metrics.
+            Prediction snapshots are rendered dynamically from deterministic rule calculations across live project, material, workforce, and procurement records.
           </p>
         </div>
       </div>

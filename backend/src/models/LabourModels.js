@@ -4,10 +4,13 @@ import { createSchemaOptions } from './schemaOptions.js';
 const workerSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     employeeCode: { type: String, required: true, index: true },
     name: { type: String, required: true },
     trade: { type: String, default: 'Mason' },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    projectId: { type: String, default: '', index: true },
+    siteId: { type: String, default: '', index: true },
+    siteName: { type: String, default: '' },
     status: { type: String, default: 'Active' },
   },
   createSchemaOptions()
@@ -16,6 +19,7 @@ const workerSchema = new mongoose.Schema(
 const contractorSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     name: { type: String, required: true },
     status: { type: String, default: 'Active' },
   },
@@ -25,8 +29,9 @@ const contractorSchema = new mongoose.Schema(
 const attendanceSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     workerId: { type: String, required: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    projectId: { type: String, default: '', index: true },
     date: { type: String, required: true, index: true },
     status: { type: String, default: 'Present' },
   },
@@ -36,6 +41,7 @@ const attendanceSchema = new mongoose.Schema(
 const allocationSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     blockId: { type: String, default: '' },
     levelId: { type: String, default: '' },
@@ -48,18 +54,22 @@ const allocationSchema = new mongoose.Schema(
 const productivitySchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    managerId: { type: String, required: true, index: true },
+    projectId: { type: String, default: '', index: true },
   },
   createSchemaOptions()
 );
 
 const labourMetaSchema = new mongoose.Schema(
   {
-    key: { type: String, required: true, unique: true },
+    managerId: { type: String, required: true, index: true },
+    key: { type: String, required: true },
     data: { type: mongoose.Schema.Types.Mixed, required: true },
   },
   createSchemaOptions()
 );
+
+labourMetaSchema.index({ managerId: 1, key: 1 }, { unique: true });
 
 export const Worker = mongoose.model('Worker', workerSchema);
 export const Contractor = mongoose.model('Contractor', contractorSchema);

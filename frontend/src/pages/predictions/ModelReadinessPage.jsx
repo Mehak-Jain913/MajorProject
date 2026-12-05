@@ -9,13 +9,13 @@ export const ModelReadinessPage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-600 uppercase tracking-wider mb-1">
           <Layers className="w-4 h-4 text-amber-500" />
-          <span>Engineering Transparency & AI Roadmap • Phase 9</span>
+          <span>Engineering Transparency &amp; Forecasting Architecture</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Prediction Engine Model Readiness
         </h1>
         <p className="text-sm text-slate-500 mt-1 max-w-3xl">
-          Architectural blueprint detailing current Phase 9 deterministic baseline rules and future microservices ML model replacement roadmap.
+          Architectural blueprint detailing deterministic baseline forecasting rules and model readiness metrics.
         </p>
       </div>
 
@@ -23,11 +23,11 @@ export const ModelReadinessPage = () => {
       <div className="p-5 bg-amber-50 rounded-2xl border border-amber-200 text-amber-950 space-y-2">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800 font-mono">
           <CheckCircle2 className="w-4 h-4 text-amber-600" />
-          <span>Active Phase 9 Engine Status: <strong>{PREDICTION_MODEL_METADATA.modelType}</strong></span>
+          <span>Active Engine Status: <strong>{PREDICTION_MODEL_METADATA.modelType}</strong></span>
         </div>
         <p className="text-xs text-amber-900 leading-relaxed font-medium">
-          The current Phase 9 engine operates deterministically on the frontend using active operational data from BuildOps hooks.
-          All formulas are transparent, explainable, and fully decoupled so they can be replaced by backend ML microservices in a future phase without modifying UI components.
+          The forecasting engine operates deterministically using active operational data from your BuildOps workspace.
+          All formulas are transparent, explainable, and decoupled from UI components.
         </p>
       </div>
 
@@ -41,7 +41,7 @@ export const ModelReadinessPage = () => {
             </h2>
           </div>
           <span className="text-[10px] font-mono text-slate-400 px-2.5 py-1 bg-slate-800 rounded font-bold uppercase">
-            Future Phase Target Architecture
+            Pipeline Architecture
           </span>
         </div>
 
@@ -56,7 +56,7 @@ export const ModelReadinessPage = () => {
 
           <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-slate-300 font-bold">
             <Server className="w-5 h-5 text-blue-400 mx-auto mb-1" />
-            Spring Boot API Gateway
+            BuildOps REST API Gateway
           </div>
 
           <ArrowRight className="w-4 h-4 text-slate-600 hidden lg:block mx-auto" />

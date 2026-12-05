@@ -7,16 +7,28 @@ import {
   ProcurementAlert,
 } from '../models/ProcurementModels.js';
 import { Material, Inventory, StockMovement } from '../models/MaterialModels.js';
+import { Project } from '../models/ProjectModels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { generateUniqueId } from '../utils/idGenerator.js';
+import { createManagerNotification } from '../utils/notificationService.js';
 
-export const getProcurementBootstrap = asyncHandler(async (_req, res) => {
+const computeStockStatus = (qty, minimumStock = 0, reorderLevel = 0) => {
+  if (qty <= 0) return 'Out of Stock';
+  if (qty < minimumStock) return 'Critical';
+  if (qty < reorderLevel) return 'Low Stock';
+  if (qty < reorderLevel * 1.2) return 'Monitor';
+  return 'Healthy';
+};
+
+export const getProcurementBootstrap = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const [suppliers, purchaseRequests, purchaseOrders, deliveries, grns, alerts] = await Promise.all([
-    Supplier.find().sort({ createdAt: -1 }),
-    PurchaseRequest.find().sort({ createdAt: -1 }),
-    PurchaseOrder.find().sort({ createdAt: -1 }),
-    Delivery.find().sort({ createdAt: -1 }),
-    GRN.find().sort({ createdAt: -1 }),
-    ProcurementAlert.find(),
+    Supplier.find({ managerId }).sort({ createdAt: -1 }),
+    PurchaseRequest.find({ managerId }).sort({ createdAt: -1 }),
+    PurchaseOrder.find({ managerId }).sort({ createdAt: -1 }),
+    Delivery.find({ managerId }).sort({ createdAt: -1 }),
+    GRN.find({ managerId }).sort({ createdAt: -1 }),
+    ProcurementAlert.find({ managerId }),
   ]);
 
   res.json({
@@ -26,23 +38,42 @@ export const getProcurementBootstrap = asyncHandler(async (_req, res) => {
 });
 
 export const createSupplier = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const data = req.body || {};
-  const count = await Supplier.countDocuments();
-  const id = data.id || `SUP-${100 + count + 1}`;
+
+  if (!data.name || !String(data.name).trim()) {
+    return res.status(400).json({ success: false, error: 'Supplier name is required.' });
+  }
+
+  const projectIds = Array.isArray(data.projectIds) ? data.projectIds : [];
+  if (projectIds.length > 0) {
+    const ownedProjects = await Project.find({ managerId, id: { $in: projectIds } });
+    if (ownedProjects.length !== projectIds.length) {
+      return res.status(403).json({
+        success: false,
+        error: 'One or more associated projects do not belong to your workspace.',
+      });
+    }
+  }
+
+  const count = await Supplier.countDocuments({ managerId });
+  const id = generateUniqueId('SUP');
   const supplierCode =
-    data.supplierCode || `SUP-${(data.name || 'VEN').slice(0, 2).toUpperCase()}-0${count + 1}`;
+    data.supplierCode || `SUP-${String(data.name).trim().slice(0, 2).toUpperCase()}-${String(count + 1).padStart(2, '0')}`;
 
   const supplier = await Supplier.create({
     id,
+    managerId,
     supplierCode,
-    name: data.name || 'New Supplier',
+    name: String(data.name).trim(),
     category: data.category || 'General Construction Materials',
     primaryMaterials: data.primaryMaterials || [],
-    contactPerson: data.contactPerson || '',
-    phone: data.phone || '',
-    email: data.email || '',
-    address: data.address || '',
-    gstNumber: data.gstNumber || '',
+    projectIds,
+    contactPerson: String(data.contactPerson || '').trim(),
+    phone: String(data.phone || '').trim(),
+    email: String(data.email || '').trim().toLowerCase(),
+    address: String(data.address || '').trim(),
+    gstNumber: String(data.gstNumber || '').trim(),
     status: data.status || 'Active',
     rating: 5.0,
     totalOrders: 0,
@@ -55,10 +86,64 @@ export const createSupplier = asyncHandler(async (req, res) => {
     lastOrderDate: new Date().toISOString().split('T')[0],
   });
 
+  await createManagerNotification({
+    managerId,
+    title: 'Supplier Registered',
+    message: `Vendor "${supplier.name}" (${supplierCode}) added to your supplier directory.`,
+    type: 'success',
+    category: 'procurement',
+    link: `/suppliers/${supplier.id}`,
+  });
+
   res.status(201).json({ success: true, data: { supplier } });
 });
 
+export const updateSupplier = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const { id } = req.params;
+  const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
+  if (Array.isArray(updates.projectIds)) {
+    const ownedProjects = await Project.find({ managerId, id: { $in: updates.projectIds } });
+    if (ownedProjects.length !== updates.projectIds.length) {
+      return res.status(403).json({
+        success: false,
+        error: 'One or more associated projects do not belong to your workspace.',
+      });
+    }
+  }
+
+  const supplier = await Supplier.findOneAndUpdate(
+    { $or: [{ id }, { supplierCode: id }], managerId },
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
+
+  if (!supplier) {
+    return res.status(404).json({ success: false, error: 'Supplier not found.' });
+  }
+
+  res.json({ success: true, data: { supplier } });
+});
+
+export const deleteSupplier = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const { id } = req.params;
+
+  const supplier = await Supplier.findOneAndDelete({
+    $or: [{ id }, { supplierCode: id }],
+    managerId,
+  });
+
+  if (!supplier) {
+    return res.status(404).json({ success: false, error: 'Supplier not found.' });
+  }
+
+  res.json({ success: true, data: { deletedId: supplier.id } });
+});
+
 export const createPurchaseRequest = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const prData = req.body || {};
   const qty = parseFloat(prData.requestedQuantity) || 0;
   if (qty <= 0) {
@@ -68,29 +153,37 @@ export const createPurchaseRequest = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, error: 'Material and Project are required.' });
   }
 
-  const materialObj = (await Material.findOne({ id: prData.materialId })) || {
-    name: prData.materialName || 'Material',
-    unit: prData.unit || 'pcs',
-  };
+  const [materialObj, projectObj] = await Promise.all([
+    Material.findOne({ id: prData.materialId, managerId }),
+    Project.findOne({ id: prData.projectId, managerId }),
+  ]);
 
-  const count = await PurchaseRequest.countDocuments();
+  if (!materialObj) {
+    return res.status(404).json({ success: false, error: 'Material not found in your workspace.' });
+  }
+  if (!projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
+  const count = await PurchaseRequest.countDocuments({ managerId });
   const nextNum = 100 + count + 1;
-  const id = prData.id || `PR-${nextNum}`;
-  const prNumber = prData.prNumber || `PR-2026-${nextNum}`;
+  const id = generateUniqueId('PR');
+  const prNumber = `PR-${new Date().getFullYear()}-${nextNum}`;
 
   const purchaseRequest = await PurchaseRequest.create({
     id,
+    managerId,
     prNumber,
-    projectId: prData.projectId,
-    projectName: prData.projectName || 'Sunrise Heights',
+    projectId: projectObj.id,
+    projectName: projectObj.name,
     blockId: prData.blockId || '',
     blockName: prData.blockName || 'Block A',
     levelId: prData.levelId || '',
     levelName: prData.levelName || 'Ground Floor',
     taskId: prData.taskId || '',
     taskName: prData.taskName || '',
-    requestedBy: prData.requestedBy || 'Site Supervisor',
-    materialId: prData.materialId,
+    requestedBy: prData.requestedBy || req.user.name,
+    materialId: materialObj.id,
     materialName: materialObj.name,
     requestedQuantity: qty,
     unit: prData.unit || materialObj.unit || 'pcs',
@@ -102,14 +195,25 @@ export const createPurchaseRequest = asyncHandler(async (req, res) => {
     createdDate: new Date().toISOString().split('T')[0],
   });
 
+  await createManagerNotification({
+    managerId,
+    title: `Purchase Request ${prNumber}`,
+    message: `PR submitted for ${qty} ${purchaseRequest.unit} of ${materialObj.name} (${projectObj.name}).`,
+    type: 'info',
+    category: 'procurement',
+    link: '/procurement/requests',
+  });
+
   res.status(201).json({ success: true, data: { purchaseRequest } });
 });
 
 export const updatePurchaseRequestStatus = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
   const { status } = req.body || {};
+
   const purchaseRequest = await PurchaseRequest.findOneAndUpdate(
-    { $or: [{ id }, { prNumber: id }] },
+    { $or: [{ id }, { prNumber: id }], managerId },
     { $set: { status } },
     { new: true }
   );
@@ -122,19 +226,34 @@ export const updatePurchaseRequestStatus = asyncHandler(async (req, res) => {
 });
 
 export const createPurchaseOrder = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const poData = req.body || {};
   if (!poData.supplierId) {
     return res.status(400).json({ success: false, error: 'Please select a supplier.' });
+  }
+  if (!poData.projectId) {
+    return res.status(400).json({ success: false, error: 'Please select a project.' });
   }
   if (!Array.isArray(poData.items) || poData.items.length === 0) {
     return res.status(400).json({ success: false, error: 'At least one item is required.' });
   }
 
-  const supplierObj = await Supplier.findOne({ id: poData.supplierId });
-  const poCount = await PurchaseOrder.countDocuments();
+  const [supplierObj, projectObj] = await Promise.all([
+    Supplier.findOne({ id: poData.supplierId, managerId }),
+    Project.findOne({ id: poData.projectId, managerId }),
+  ]);
+
+  if (!supplierObj) {
+    return res.status(404).json({ success: false, error: 'Supplier not found in your workspace.' });
+  }
+  if (!projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
+  const poCount = await PurchaseOrder.countDocuments({ managerId });
   const nextNum = 200 + poCount + 1;
-  const id = poData.id || `PO-${nextNum}`;
-  const poNumber = poData.poNumber || `PO-2026-${nextNum}`;
+  const id = generateUniqueId('PO');
+  const poNumber = `PO-${new Date().getFullYear()}-${nextNum}`;
 
   const items = poData.items.map((item) => {
     const q = parseFloat(item.quantity) || 0;
@@ -159,17 +278,18 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
 
   const purchaseOrder = await PurchaseOrder.create({
     id,
+    managerId,
     poNumber,
     purchaseRequestId: poData.purchaseRequestId || '',
-    supplierId: poData.supplierId,
-    supplierName: supplierObj?.name || poData.supplierName || 'Supplier',
-    projectId: poData.projectId || 'PRJ-001',
-    projectName: poData.projectName || 'Sunrise Heights',
+    supplierId: supplierObj.id,
+    supplierName: supplierObj.name,
+    projectId: projectObj.id,
+    projectName: projectObj.name,
     items,
     orderDate: new Date().toISOString().split('T')[0],
     expectedDeliveryDate:
       poData.expectedDeliveryDate || new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-    deliveryAddress: poData.deliveryAddress || 'Site Central Depot',
+    deliveryAddress: poData.deliveryAddress || `${projectObj.name} Site Depot`,
     subtotal,
     tax,
     totalAmount,
@@ -180,23 +300,32 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
 
   if (poData.purchaseRequestId) {
     await PurchaseRequest.findOneAndUpdate(
-      { $or: [{ id: poData.purchaseRequestId }, { prNumber: poData.purchaseRequestId }] },
+      { $or: [{ id: poData.purchaseRequestId }, { prNumber: poData.purchaseRequestId }], managerId },
       { $set: { status: 'Converted to PO' } }
     );
   }
 
-  const delCount = await Delivery.countDocuments();
+  await Supplier.updateOne(
+    { id: supplierObj.id, managerId },
+    {
+      $inc: { totalOrders: 1, totalProcurementValue: Math.round(totalAmount) },
+      $set: { lastOrderDate: new Date().toISOString().split('T')[0] },
+    }
+  );
+
+  const delCount = await Delivery.countDocuments({ managerId });
   const nextDelNum = 300 + delCount + 1;
   const firstItem = items[0] || {};
   const delivery = await Delivery.create({
-    id: poData.deliveryId || `DEL-${nextDelNum}`,
-    deliveryNumber: `DEL-2026-${nextDelNum}`,
+    id: generateUniqueId('DEL'),
+    managerId,
+    deliveryNumber: `DEL-${new Date().getFullYear()}-${nextDelNum}`,
     poId: id,
     poNumber,
-    supplierId: poData.supplierId,
-    supplierName: supplierObj?.name || 'Supplier',
-    projectId: poData.projectId || 'PRJ-001',
-    projectName: poData.projectName || 'Sunrise Heights',
+    supplierId: supplierObj.id,
+    supplierName: supplierObj.name,
+    projectId: projectObj.id,
+    projectName: projectObj.name,
     materialId: firstItem.materialId,
     materialName: firstItem.materialName,
     unit: firstItem.unit,
@@ -210,13 +339,23 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
     status: 'Scheduled',
   });
 
+  await createManagerNotification({
+    managerId,
+    title: `Purchase Order ${poNumber} Issued`,
+    message: `PO sent to ${supplierObj.name} for ${projectObj.name} (₹${Math.round(totalAmount).toLocaleString('en-IN')}).`,
+    type: 'info',
+    category: 'procurement',
+    link: '/procurement/orders',
+  });
+
   res.status(201).json({ success: true, data: { purchaseOrder, delivery } });
 });
 
 export const approvePurchaseOrder = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
   const purchaseOrder = await PurchaseOrder.findOneAndUpdate(
-    { $or: [{ id }, { poNumber: id }] },
+    { $or: [{ id }, { poNumber: id }], managerId },
     { $set: { status: 'Approved' } },
     { new: true }
   );
@@ -229,9 +368,10 @@ export const approvePurchaseOrder = asyncHandler(async (req, res) => {
 });
 
 export const updateDelivery = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
   const statusData = req.body || {};
-  const delivery = await Delivery.findOne({ $or: [{ id }, { deliveryNumber: id }] });
+  const delivery = await Delivery.findOne({ $or: [{ id }, { deliveryNumber: id }], managerId });
 
   if (!delivery) {
     return res.status(404).json({ success: false, error: 'Delivery record not found.' });
@@ -256,15 +396,38 @@ export const updateDelivery = asyncHandler(async (req, res) => {
 
   await delivery.save();
 
+  if (updatedStatus === 'Delayed') {
+    await createManagerNotification({
+      managerId,
+      title: `Delivery Delayed: ${delivery.deliveryNumber}`,
+      message: `Shipment from ${delivery.supplierName} for ${delivery.projectName} is marked Delayed.`,
+      type: 'warning',
+      category: 'procurement',
+      link: '/procurement/deliveries',
+      eventKey: `delayed-delivery-${delivery.id}`,
+    });
+  }
+
   res.json({ success: true, data: { delivery } });
 });
 
 export const createGRN = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const grnData = req.body || {};
-  const count = await GRN.countDocuments();
+
+  if (!grnData.projectId) {
+    return res.status(400).json({ success: false, error: 'Project is required for GRN.' });
+  }
+
+  const projectObj = await Project.findOne({ id: grnData.projectId, managerId });
+  if (!projectObj) {
+    return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
+  }
+
+  const count = await GRN.countDocuments({ managerId });
   const nextNum = 400 + count + 1;
-  const id = grnData.id || `GRN-${nextNum}`;
-  const grnNumber = grnData.grnNumber || `GRN-2026-${nextNum}`;
+  const id = generateUniqueId('GRN');
+  const grnNumber = `GRN-${new Date().getFullYear()}-${nextNum}`;
 
   const items = (grnData.items || []).map((item) => {
     const rec = parseFloat(item.receivedQuantity) || 0;
@@ -284,16 +447,17 @@ export const createGRN = asyncHandler(async (req, res) => {
 
   const grn = await GRN.create({
     id,
+    managerId,
     grnNumber,
     poId: grnData.poId || '',
     poNumber: grnData.poNumber || '',
     deliveryId: grnData.deliveryId || '',
     supplierId: grnData.supplierId || '',
     supplierName: grnData.supplierName || 'Supplier',
-    projectId: grnData.projectId || 'PRJ-001',
-    projectName: grnData.projectName || 'Sunrise Heights',
+    projectId: projectObj.id,
+    projectName: projectObj.name,
     receivedDate: grnData.receivedDate || new Date().toISOString().split('T')[0],
-    receivedBy: grnData.receivedBy || 'Site Inspector',
+    receivedBy: grnData.receivedBy || req.user.name,
     qualityStatus: grnData.qualityStatus || 'Under Inspection',
     inspectionNotes: grnData.inspectionNotes || '',
     status: 'Draft',
@@ -304,8 +468,9 @@ export const createGRN = asyncHandler(async (req, res) => {
 });
 
 export const postGRN = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
   const { id } = req.params;
-  const targetGRN = await GRN.findOne({ $or: [{ id }, { grnNumber: id }] });
+  const targetGRN = await GRN.findOne({ $or: [{ id }, { grnNumber: id }], managerId });
 
   if (!targetGRN) {
     return res.status(404).json({ success: false, error: 'GRN not found.' });
@@ -321,16 +486,17 @@ export const postGRN = asyncHandler(async (req, res) => {
     const acceptedQty = parseFloat(item.acceptedQuantity) || 0;
     if (acceptedQty <= 0) continue;
 
-    const materialObj = (await Material.findOne({ id: item.materialId })) || (await Material.findOne());
+    const materialObj = await Material.findOne({ id: item.materialId, managerId });
     if (!materialObj) continue;
 
     await StockMovement.create({
-      id: `MOV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: generateUniqueId('MOV'),
+      managerId,
       materialId: materialObj.id,
       materialName: materialObj.name,
       projectId: targetGRN.projectId,
       projectName: targetGRN.projectName,
-      blockId: 'BLK-101',
+      blockId: '',
       blockName: 'Storage Yard',
       type: 'RECEIVED',
       quantity: acceptedQty,
@@ -341,19 +507,41 @@ export const postGRN = asyncHandler(async (req, res) => {
       notes: `GRN Posted: ${targetGRN.inspectionNotes || 'Accepted stock entered inventory.'}`,
     });
 
-    const inv = await Inventory.findOne({ materialId: materialObj.id, projectId: targetGRN.projectId });
+    const inv = await Inventory.findOne({
+      managerId,
+      materialId: materialObj.id,
+      projectId: targetGRN.projectId,
+    });
     if (inv) {
       inv.quantityAvailable = (inv.quantityAvailable || 0) + acceptedQty;
       inv.lastUpdated = nowStamp.slice(0, 16);
-      inv.status =
-        inv.quantityAvailable <= 0
-          ? 'Out of Stock'
-          : inv.quantityAvailable < inv.minimumStock
-            ? 'Critical'
-            : inv.quantityAvailable < inv.reorderLevel
-              ? 'Low Stock'
-              : 'Healthy';
+      inv.status = computeStockStatus(inv.quantityAvailable, inv.minimumStock, inv.reorderLevel);
       await inv.save();
+    } else {
+      await Inventory.create({
+        id: generateUniqueId('INV'),
+        managerId,
+        materialId: materialObj.id,
+        materialCode: materialObj.code,
+        materialName: materialObj.name,
+        category: materialObj.category,
+        unit: materialObj.unit,
+        projectId: targetGRN.projectId,
+        projectName: targetGRN.projectName,
+        blockId: '',
+        blockName: 'Storage Yard',
+        locationName: 'Main Site Store',
+        quantityAvailable: acceptedQty,
+        quantityReserved: 0,
+        quantityInTransit: 0,
+        reorderLevel: materialObj.reorderLevel,
+        minimumStock: materialObj.minimumStock,
+        averageDailyConsumption: 10,
+        estimatedDaysRemaining: Math.round(acceptedQty / 10),
+        lastUpdated: nowStamp.slice(0, 16),
+        status: computeStockStatus(acceptedQty, materialObj.minimumStock, materialObj.reorderLevel),
+        unitPrice: materialObj.unitPrice,
+      });
     }
   }
 
@@ -365,14 +553,22 @@ export const postGRN = asyncHandler(async (req, res) => {
 
   if (targetGRN.poId) {
     await PurchaseOrder.findOneAndUpdate(
-      { $or: [{ id: targetGRN.poId }, { poNumber: targetGRN.poId }] },
+      { $or: [{ id: targetGRN.poId }, { poNumber: targetGRN.poId }], managerId },
       { $set: { status: 'Delivered', paymentStatus: 'Pending Invoice' } }
+    );
+  }
+
+  if (targetGRN.supplierId) {
+    await Supplier.updateOne(
+      { id: targetGRN.supplierId, managerId },
+      { $inc: { completedOrders: 1 } }
     );
   }
 
   if (targetGRN.deliveryId) {
     const del = await Delivery.findOne({
       $or: [{ id: targetGRN.deliveryId }, { deliveryNumber: targetGRN.deliveryId }],
+      managerId,
     });
     if (del) {
       del.status = 'Delivered';
@@ -382,6 +578,15 @@ export const postGRN = asyncHandler(async (req, res) => {
       await del.save();
     }
   }
+
+  await createManagerNotification({
+    managerId,
+    title: `GRN ${targetGRN.grnNumber} Posted`,
+    message: `Accepted materials from ${targetGRN.supplierName} have been added to ${targetGRN.projectName} inventory.`,
+    type: 'success',
+    category: 'procurement',
+    link: '/materials/inventory',
+  });
 
   res.json({ success: true, data: { grn: targetGRN } });
 });

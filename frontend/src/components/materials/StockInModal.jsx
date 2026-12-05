@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
@@ -27,6 +27,14 @@ export const StockInModal = ({ isOpen, onClose }) => {
 
   const [errors, setErrors] = useState({});
 
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      materialId: prev.materialId || materials[0]?.id || '',
+      projectId: prev.projectId || projects[0]?.id || '',
+    }));
+  }, [materials, projects]);
+
   const selectedMaterial = materials.find((m) => m.id === formData.materialId) || materials[0];
   const selectedProject = projects.find((p) => p.id === formData.projectId) || projects[0];
   const projectBlocks = blocks.filter((b) => b.projectId === formData.projectId);
@@ -48,20 +56,20 @@ export const StockInModal = ({ isOpen, onClose }) => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
     const selectedBlockObj = projectBlocks.find((b) => b.id === formData.blockId);
 
-    const res = recordStockIn({
+    const res = await recordStockIn({
       ...formData,
       projectName: selectedProject?.name,
       blockName: selectedBlockObj?.name || 'Main Yard',
       supplier: formData.supplier || selectedMaterial?.defaultSupplier || 'Site Supplier',
     });
 
-    if (res.success) {
+    if (res?.success) {
       addToast({
         title: 'Stock In Recorded',
         message: `Received ${formData.quantity} ${selectedMaterial?.unit} of ${selectedMaterial?.name} at ${selectedProject?.name}.`,

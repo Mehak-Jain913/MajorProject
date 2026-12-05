@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
@@ -6,14 +6,18 @@ import { Textarea } from '../forms/Textarea';
 import { Button } from '../ui/Button';
 import { useLabour } from '../../hooks/useLabour';
 import { useProjects } from '../../hooks/useProjects';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { WORKER_TRADES, SHIFTS } from '../../mock/labourData';
 import { Users, Calendar, Clock, User, AlertCircle } from 'lucide-react';
 
 export const AllocationModal = ({ isOpen, onClose }) => {
-  const { createAllocation } = useLabour();
+  const { createAllocation, supervisors } = useLabour();
   const { projects, blocks, levels, tasks } = useProjects();
+  const { user } = useAuth();
   const { addToast } = useToast();
+
+  const defaultSupervisor = supervisors?.[0]?.name || user?.name || '';
 
   const [formData, setFormData] = useState({
     projectId: projects[0]?.id || '',
@@ -24,12 +28,20 @@ export const AllocationModal = ({ isOpen, onClose }) => {
     allocatedCount: '10',
     requiredCount: '12',
     shift: 'General',
-    supervisor: 'David Miller',
+    supervisor: defaultSupervisor,
     startDate: new Date().toISOString().split('T')[0],
     endDate: '',
   });
 
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      projectId: prev.projectId || projects[0]?.id || '',
+      supervisor: prev.supervisor || supervisors?.[0]?.name || user?.name || '',
+    }));
+  }, [projects, supervisors, user]);
 
   const selectedProject = projects.find((p) => p.id === formData.projectId) || projects[0];
   const projectBlocks = blocks.filter((b) => b.projectId === formData.projectId);
@@ -64,7 +76,7 @@ export const AllocationModal = ({ isOpen, onClose }) => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
@@ -72,15 +84,17 @@ export const AllocationModal = ({ isOpen, onClose }) => {
     const selectedLevelObj = blockLevels.find((l) => l.id === formData.levelId);
     const selectedTaskObj = projectTasks.find((t) => t.id === formData.taskId);
 
-    const res = createAllocation({
+    const res = await createAllocation({
       ...formData,
+      requiredWorkers: formData.requiredCount,
+      allocatedWorkers: formData.allocatedCount,
       projectName: selectedProject?.name,
       blockName: selectedBlockObj?.name || 'Block A',
       levelName: selectedLevelObj?.name || 'Level 1',
       taskName: selectedTaskObj?.name || 'Site Task',
     });
 
-    if (res.success) {
+    if (res?.success) {
       addToast({
         title: 'Workforce Allocation Created',
         message: `Assigned ${formData.allocatedCount} ${formData.trade}s to ${selectedBlockObj?.name || 'site'} on ${formData.shift} shift.`,
@@ -95,17 +109,17 @@ export const AllocationModal = ({ isOpen, onClose }) => {
         allocatedCount: '10',
         requiredCount: '12',
         shift: 'General',
-        supervisor: 'David Miller',
+        supervisor: defaultSupervisor,
         startDate: new Date().toISOString().split('T')[0],
         endDate: '',
       });
       setErrors({});
       onClose();
     } else {
-      setErrors((prev) => ({ ...prev, general: res.error }));
+      setErrors((prev) => ({ ...prev, general: res?.error }));
       addToast({
         title: 'Allocation Conflict',
-        message: res.error || 'Failed to create workforce allocation.',
+        message: res?.error || 'Failed to create workforce allocation.',
         type: 'danger',
       });
     }

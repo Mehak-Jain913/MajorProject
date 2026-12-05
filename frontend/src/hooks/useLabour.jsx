@@ -1,19 +1,11 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import {
-  INITIAL_WORKERS,
-  INITIAL_CONTRACTORS,
-  INITIAL_ATTENDANCE,
-  INITIAL_ALLOCATIONS,
-  INITIAL_PRODUCTIVITY,
-  INITIAL_LABOUR_COSTS,
-  INITIAL_LABOUR_ALERTS,
-  INITIAL_LABOUR_INTELLIGENCE,
-} from '../mock/labourData';
-import { apiClient, createSyncQueue } from '../services/api';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiClient } from '../services/api';
 import { useAuth } from './useAuth';
+import { useNotifications } from './useNotifications';
 
 const LabourContext = createContext({
   workers: [],
+  supervisors: [],
   contractors: [],
   attendance: [],
   allocations: [],
@@ -21,188 +13,255 @@ const LabourContext = createContext({
   costs: {},
   alerts: [],
   intelligence: [],
+  refreshLabour: async () => {},
   getWorkerById: () => null,
-  addWorker: () => ({ success: false }),
-  markAttendance: () => ({ success: false }),
-  createAllocation: () => ({ success: false }),
-  updateAllocation: () => {},
+  addContractor: async () => ({ success: false }),
+  addWorker: async () => ({ success: false }),
+  updateWorker: async () => ({ success: false }),
+  deleteWorker: async () => ({ success: false }),
+  addSupervisor: async () => ({ success: false }),
+  updateSupervisor: async () => ({ success: false }),
+  toggleSupervisorStatus: async () => ({ success: false }),
+  deleteSupervisor: async () => ({ success: false }),
+  markAttendance: async () => ({ success: false }),
+  createAllocation: async () => ({ success: false }),
+  updateAllocation: async () => ({ success: false }),
 });
 
 export const LabourProvider = ({ children }) => {
-  const { isAuthenticated } = useAuth();
-  const [workers, setWorkers] = useState(INITIAL_WORKERS);
-  const [contractors, setContractors] = useState(INITIAL_CONTRACTORS);
-  const [attendance, setAttendance] = useState(INITIAL_ATTENDANCE);
-  const [allocations, setAllocations] = useState(INITIAL_ALLOCATIONS);
-  const [productivity, setProductivity] = useState(INITIAL_PRODUCTIVITY);
-  const [costs, setCosts] = useState(INITIAL_LABOUR_COSTS);
-  const [alerts, setAlerts] = useState(INITIAL_LABOUR_ALERTS);
-  const [intelligence, setIntelligence] = useState(INITIAL_LABOUR_INTELLIGENCE);
-  const enqueueSyncRef = useRef(createSyncQueue());
+  const { isAuthenticated, user } = useAuth();
+  const { refreshNotifications } = useNotifications();
+  const [workers, setWorkers] = useState([]);
+  const [supervisors, setSupervisors] = useState([]);
+  const [contractors, setContractors] = useState([]);
+  const [attendance, setAttendance] = useState([]);
+  const [allocations, setAllocations] = useState([]);
+  const [productivity, setProductivity] = useState([]);
+  const [costs, setCosts] = useState({});
+  const [alerts, setAlerts] = useState([]);
+  const [intelligence, setIntelligence] = useState([]);
+
+  const resetState = useCallback(() => {
+    setWorkers([]);
+    setSupervisors([]);
+    setContractors([]);
+    setAttendance([]);
+    setAllocations([]);
+    setProductivity([]);
+    setCosts({});
+    setAlerts([]);
+    setIntelligence([]);
+  }, []);
+
+  const refreshLabour = useCallback(async () => {
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    try {
+      const [labourRes, supRes] = await Promise.all([
+        apiClient.get('/labour/bootstrap'),
+        apiClient.get('/supervisors'),
+      ]);
+
+      if (labourRes?.success && labourRes.data) {
+        const d = labourRes.data;
+        setWorkers(Array.isArray(d.workers) ? d.workers : []);
+        setContractors(Array.isArray(d.contractors) ? d.contractors : []);
+        setAttendance(Array.isArray(d.attendance) ? d.attendance : []);
+        setAllocations(Array.isArray(d.allocations) ? d.allocations : []);
+        setProductivity(Array.isArray(d.productivity) ? d.productivity : []);
+        setCosts(d.costs || {});
+        setAlerts(Array.isArray(d.alerts) ? d.alerts : []);
+        setIntelligence(Array.isArray(d.intelligence) ? d.intelligence : []);
+      }
+
+      if (supRes?.success && Array.isArray(supRes.data)) {
+        setSupervisors(supRes.data);
+      }
+    } catch (err) {
+      console.warn('Unable to load labour data from API:', err.message);
+    }
+  }, [isAuthenticated, resetState]);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-
-    apiClient
-      .get('/labour/bootstrap')
-      .then((res) => {
-        if (cancelled || !res?.success || !res.data) return;
-        const d = res.data;
-        if (Array.isArray(d.workers)) setWorkers(d.workers);
-        if (Array.isArray(d.contractors)) setContractors(d.contractors);
-        if (Array.isArray(d.attendance)) setAttendance(d.attendance);
-        if (Array.isArray(d.allocations)) setAllocations(d.allocations);
-        if (Array.isArray(d.productivity)) setProductivity(d.productivity);
-        if (d.costs && Object.keys(d.costs).length > 0) setCosts(d.costs);
-        if (Array.isArray(d.alerts) && d.alerts.length > 0) setAlerts(d.alerts);
-        if (Array.isArray(d.intelligence) && d.intelligence.length > 0) setIntelligence(d.intelligence);
-      })
-      .catch((err) => {
-        console.warn('Unable to load labour data from API, using local state:', err.message);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    refreshLabour();
+  }, [isAuthenticated, user?.id, refreshLabour, resetState]);
 
   const getWorkerById = (id) => {
-    return workers.find((w) => w.id === id || w.employeeCode === id) || workers[0] || null;
+    return workers.find((w) => w.id === id || w.employeeCode === id) || null;
   };
 
-  // 1. ADD WORKER
-  const addWorker = (data) => {
-    const nextCode = `WRK-${1000 + workers.length + 1}`;
-    const contractorObj = contractors.find((c) => c.id === data.contractorId) || contractors[0];
-
-    const newWorker = {
-      id: nextCode,
-      employeeCode: data.employeeCode || nextCode,
-      name: data.name,
-      phone: data.phone || '+91 98765-00000',
-      trade: data.trade || 'Mason',
-      skillLevel: data.skillLevel || 'Skilled',
-      contractorId: data.contractorId || contractorObj.id,
-      contractorName: contractorObj.name,
-      projectId: data.projectId || 'PRJ-001',
-      projectName: data.projectName || 'Sunrise Heights',
-      status: data.status || 'Active',
-      joiningDate: data.joiningDate || new Date().toISOString().split('T')[0],
-      dailyRate: parseFloat(data.dailyRate) || 850,
-      overtimeRate: parseFloat(data.overtimeRate) || 140,
-      emergencyContact: data.emergencyContact || '+91 98765-99999',
-    };
-
-    setWorkers((prev) => [newWorker, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/labour/workers', newWorker));
-
-    return { success: true, worker: newWorker };
+  const addContractor = async (data) => {
+    try {
+      const res = await apiClient.post('/labour/contractors', data);
+      if (res?.success && res.data?.contractor) {
+        setContractors((prev) => [res.data.contractor, ...prev]);
+        return { success: true, contractor: res.data.contractor };
+      }
+      return { success: false, error: res?.error || 'Failed to add contractor.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to add contractor.' };
+    }
   };
 
-  // 2. MARK ATTENDANCE
-  const markAttendance = (data) => {
-    const workerObj = workers.find((w) => w.id === data.workerId) || workers[0];
+  const addWorker = async (data) => {
+    try {
+      const res = await apiClient.post('/labour/workers', data);
+      if (res?.success && res.data?.worker) {
+        setWorkers((prev) => [res.data.worker, ...prev]);
+        refreshNotifications();
+        return { success: true, worker: res.data.worker };
+      }
+      return { success: false, error: res?.error || 'Failed to add worker.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to add worker.' };
+    }
+  };
 
-    const existingIdx = attendance.findIndex(
-      (a) => a.workerId === data.workerId && a.date === data.date
-    );
+  const updateWorker = async (id, updates) => {
+    try {
+      const res = await apiClient.put(`/labour/workers/${encodeURIComponent(id)}`, updates);
+      if (res?.success && res.data?.worker) {
+        setWorkers((prev) => prev.map((w) => (w.id === id ? res.data.worker : w)));
+        return { success: true, worker: res.data.worker };
+      }
+      return { success: false, error: res?.error || 'Failed to update worker.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update worker.' };
+    }
+  };
 
-    const checkIn = data.checkIn || '08:00 AM';
-    const checkOut = data.checkOut || '05:00 PM';
-    const workingHours = data.status === 'Present' ? parseFloat(data.workingHours || 8.0) : 0;
-    const overtime = data.status === 'Present' ? Math.max(0, workingHours - 8.0) : 0;
+  const deleteWorker = async (id) => {
+    try {
+      const res = await apiClient.delete(`/labour/workers/${encodeURIComponent(id)}`);
+      if (res?.success) {
+        setWorkers((prev) => prev.filter((w) => w.id !== id));
+        setAttendance((prev) => prev.filter((a) => a.workerId !== id));
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Failed to delete worker.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to delete worker.' };
+    }
+  };
 
-    const newEntry = {
-      id: existingIdx >= 0 ? attendance[existingIdx].id : `ATT-${Date.now()}`,
-      date: data.date || new Date().toISOString().split('T')[0],
-      workerId: data.workerId,
-      workerName: workerObj.name,
-      trade: workerObj.trade,
-      projectId: data.projectId || workerObj.projectId,
-      projectName: data.projectName || workerObj.projectName,
-      blockName: data.blockName || 'Block A',
-      levelName: data.levelName || 'Level 1',
-      status: data.status || 'Present',
-      checkIn: data.status === 'Present' ? checkIn : '—',
-      checkOut: data.status === 'Present' ? checkOut : '—',
-      workingHours: Math.round(workingHours * 10) / 10,
-      overtime: Math.round(overtime * 10) / 10,
-    };
+  const addSupervisor = async (data) => {
+    try {
+      const res = await apiClient.post('/supervisors', data);
+      if (res?.success && res.data) {
+        setSupervisors((prev) => [res.data, ...prev]);
+        refreshNotifications();
+        return { success: true, supervisor: res.data };
+      }
+      return { success: false, error: res?.error || 'Failed to add supervisor.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to add supervisor.' };
+    }
+  };
 
-    if (existingIdx >= 0) {
-      setAttendance((prev) =>
-        prev.map((a, idx) => (idx === existingIdx ? newEntry : a))
+  const updateSupervisor = async (id, updates) => {
+    try {
+      const res = await apiClient.put(`/supervisors/${encodeURIComponent(id)}`, updates);
+      if (res?.success && res.data) {
+        setSupervisors((prev) => prev.map((s) => (s.id === id ? res.data : s)));
+        return { success: true, supervisor: res.data };
+      }
+      return { success: false, error: res?.error || 'Failed to update supervisor.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update supervisor.' };
+    }
+  };
+
+  const toggleSupervisorStatus = async (id, status) => {
+    try {
+      const res = await apiClient.patch(`/supervisors/${encodeURIComponent(id)}/status`, {
+        status,
+      });
+      if (res?.success && res.data) {
+        setSupervisors((prev) => prev.map((s) => (s.id === id ? res.data : s)));
+        refreshNotifications();
+        return { success: true, supervisor: res.data };
+      }
+      return { success: false, error: res?.error || 'Failed to update supervisor status.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update supervisor status.' };
+    }
+  };
+
+  const deleteSupervisor = async (id) => {
+    try {
+      const res = await apiClient.delete(`/supervisors/${encodeURIComponent(id)}`);
+      if (res?.success) {
+        setSupervisors((prev) => prev.filter((s) => s.id !== id));
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Failed to delete supervisor.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to delete supervisor.' };
+    }
+  };
+
+  const markAttendance = async (data) => {
+    try {
+      const res = await apiClient.post('/labour/attendance', data);
+      if (res?.success && res.data?.entry) {
+        const entry = res.data.entry;
+        setAttendance((prev) => {
+          const idx = prev.findIndex(
+            (a) => a.workerId === entry.workerId && a.date === entry.date
+          );
+          if (idx >= 0) return prev.map((a, i) => (i === idx ? entry : a));
+          return [entry, ...prev];
+        });
+        return { success: true, entry };
+      }
+      return { success: false, error: res?.error || 'Failed to mark attendance.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to mark attendance.' };
+    }
+  };
+
+  const createAllocation = async (data) => {
+    try {
+      const res = await apiClient.post('/labour/allocations', data);
+      if (res?.success && res.data?.allocation) {
+        setAllocations((prev) => [res.data.allocation, ...prev]);
+        return { success: true, allocation: res.data.allocation };
+      }
+      return { success: false, error: res?.error || 'Failed to create allocation.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to create allocation.' };
+    }
+  };
+
+  const updateAllocation = async (allocationId, updates) => {
+    try {
+      const res = await apiClient.put(
+        `/labour/allocations/${encodeURIComponent(allocationId)}`,
+        updates
       );
-    } else {
-      setAttendance((prev) => [newEntry, ...prev]);
+      if (res?.success && res.data?.allocation) {
+        setAllocations((prev) =>
+          prev.map((a) => (a.id === allocationId ? res.data.allocation : a))
+        );
+        return { success: true, allocation: res.data.allocation };
+      }
+      return { success: false, error: res?.error || 'Failed to update allocation.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to update allocation.' };
     }
-
-    enqueueSyncRef.current(() => apiClient.post('/labour/attendance', newEntry));
-
-    return { success: true, entry: newEntry };
-  };
-
-  // 3. CREATE WORKFORCE ALLOCATION (With Overlap Validation)
-  const createAllocation = (data) => {
-    const hasConflict = allocations.some(
-      (a) =>
-        a.projectId === data.projectId &&
-        a.blockId === data.blockId &&
-        a.levelId === data.levelId &&
-        a.shift === data.shift &&
-        a.trade === data.trade
-    );
-
-    if (hasConflict) {
-      return {
-        success: false,
-        error: `Overlap conflict: ${data.trade} team already assigned to this Zone & Shift.`,
-      };
-    }
-
-    const reqWorkers = parseInt(data.requiredWorkers, 10) || 1;
-    const allocWorkers = parseInt(data.allocatedWorkers, 10) || reqWorkers;
-
-    const newAllocation = {
-      id: `ALC-${Date.now()}`,
-      projectId: data.projectId || 'PRJ-001',
-      projectName: data.projectName || 'Sunrise Heights',
-      blockId: data.blockId || 'BLK-101',
-      blockName: data.blockName || 'Block A',
-      levelId: data.levelId || 'LVL-101',
-      levelName: data.levelName || 'Level 1',
-      taskId: data.taskId || '',
-      taskName: data.taskName || 'Site Activity',
-      trade: data.trade,
-      requiredWorkers: reqWorkers,
-      allocatedWorkers: allocWorkers,
-      assignedWorkerIds: data.assignedWorkerIds || [],
-      supervisor: data.supervisor || 'David Miller',
-      shift: data.shift || 'Morning',
-      date: data.date || new Date().toISOString().split('T')[0],
-      status: allocWorkers < reqWorkers ? 'Shortage' : 'Assigned',
-    };
-
-    setAllocations((prev) => [newAllocation, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/labour/allocations', newAllocation));
-
-    return { success: true, allocation: newAllocation };
-  };
-
-  const updateAllocation = (allocationId, updates) => {
-    setAllocations((prev) =>
-      prev.map((a) => (a.id === allocationId ? { ...a, ...updates } : a))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.put(`/labour/allocations/${encodeURIComponent(allocationId)}`, updates)
-    );
   };
 
   return (
     <LabourContext.Provider
       value={{
         workers,
+        supervisors,
         contractors,
         attendance,
         allocations,
@@ -210,8 +269,16 @@ export const LabourProvider = ({ children }) => {
         costs,
         alerts,
         intelligence,
+        refreshLabour,
         getWorkerById,
+        addContractor,
         addWorker,
+        updateWorker,
+        deleteWorker,
+        addSupervisor,
+        updateSupervisor,
+        toggleSupervisorStatus,
+        deleteSupervisor,
         markAttendance,
         createAllocation,
         updateAllocation,

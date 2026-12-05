@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Input } from '../forms/Input';
@@ -12,7 +12,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
   const { projects, blocks, levels, tasks } = useProjects();
   const { createSiteIssue } = useSiteOperations();
 
-  const [projectId, setProjectId] = useState(projects[0]?.id || 'PRJ-001');
+  const [projectId, setProjectId] = useState(projects[0]?.id || '');
   const [blockId, setBlockId] = useState('');
   const [levelId, setLevelId] = useState('');
   const [taskId, setTaskId] = useState('');
@@ -26,10 +26,14 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
   const [remarks, setRemarks] = useState('');
   const [errors, setErrors] = useState({});
 
+  useEffect(() => {
+    if (!projectId && projects[0]?.id) setProjectId(projects[0].id);
+  }, [projects, projectId]);
+
   const availableBlocks = blocks.filter((b) => b.projectId === projectId);
   const availableLevels = levels.filter((l) => l.blockId === blockId);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errs = {};
 
@@ -48,9 +52,9 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
     const lvl = levels.find((l) => l.id === levelId);
     const tsk = tasks.find((t) => t.id === taskId);
 
-    const res = createSiteIssue({
+    const res = await createSiteIssue({
       projectId,
-      projectName: proj?.name || 'Sunrise Heights',
+      projectName: proj?.name || '',
       blockId,
       blockName: blk?.name || '',
       levelId,
@@ -67,7 +71,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
       remarks,
     });
 
-    if (res.success) {
+    if (res?.success) {
       onClose();
       setTitle('');
       setDescription('');

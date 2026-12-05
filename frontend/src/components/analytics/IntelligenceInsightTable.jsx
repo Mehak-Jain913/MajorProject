@@ -11,7 +11,7 @@ export const IntelligenceInsightTable = ({ insights = [] }) => {
           <h3 className="font-bold text-sm text-white">Actionable Operational Insights</h3>
         </div>
         <span className="text-xs text-slate-400 font-mono">
-          {insights.length} Signals Generated
+          {insights.length} Insights Generated
         </span>
       </div>
 

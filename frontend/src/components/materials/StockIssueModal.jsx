@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
 import { Input } from '../forms/Input';
 import { Select } from '../forms/Select';
@@ -6,12 +6,14 @@ import { Textarea } from '../forms/Textarea';
 import { Button } from '../ui/Button';
 import { useMaterials } from '../../hooks/useMaterials';
 import { useProjects } from '../../hooks/useProjects';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { AlertCircle, CheckCircle2, User, Layers } from 'lucide-react';
 
 export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
   const { materials, inventory, issueMaterial } = useMaterials();
   const { projects, blocks, levels, tasks } = useProjects();
+  const { user } = useAuth();
   const { addToast } = useToast();
 
   const [formData, setFormData] = useState({
@@ -21,11 +23,20 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
     levelId: '',
     taskId: '',
     quantity: '',
-    requestedBy: 'David Miller',
+    requestedBy: user?.name || '',
     notes: '',
   });
 
   const [errors, setErrors] = useState({});
+
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      materialId: defaultMaterialId || prev.materialId || materials[0]?.id || '',
+      projectId: prev.projectId || projects[0]?.id || '',
+      requestedBy: prev.requestedBy || user?.name || '',
+    }));
+  }, [defaultMaterialId, materials, projects, user]);
 
   const selectedMaterial = materials.find((m) => m.id === formData.materialId) || materials[0];
   const selectedProject = projects.find((p) => p.id === formData.projectId) || projects[0];
@@ -75,7 +86,7 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
@@ -83,7 +94,7 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
     const selectedLevelObj = blockLevels.find((l) => l.id === formData.levelId);
     const selectedTaskObj = projectTasks.find((t) => t.id === formData.taskId);
 
-    const res = issueMaterial({
+    const res = await issueMaterial({
       ...formData,
       projectName: selectedProject?.name,
       blockName: selectedBlockObj?.name || 'Block A',
@@ -91,7 +102,7 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
       taskName: selectedTaskObj?.name || 'Site Task',
     });
 
-    if (res.success) {
+    if (res?.success) {
       addToast({
         title: 'Material Issued Successfully',
         message: `Issued ${requestedQty} ${selectedMaterial?.unit} of ${selectedMaterial?.name} to ${selectedBlockObj?.name || 'site'}.`,
@@ -104,7 +115,7 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
         levelId: '',
         taskId: '',
         quantity: '',
-        requestedBy: 'David Miller',
+        requestedBy: user?.name || '',
         notes: '',
       });
       setErrors({});
@@ -112,7 +123,7 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
     } else {
       addToast({
         title: 'Issue Stock Error',
-        message: res.error || 'Insufficient available stock.',
+        message: res?.error || 'Insufficient available stock.',
         type: 'danger',
       });
     }

@@ -1,29 +1,41 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
+import { AddWorkerModal } from '../../components/labour/AddWorkerModal';
 import { useLabour } from '../../hooks/useLabour';
-import { formatCurrency } from '../../utils/formatters';
+import { useToast } from '../../hooks/useToast';
 import {
   User,
   ArrowLeft,
-  Calendar,
-  Phone,
-  DollarSign,
   Clock,
-  CheckCircle2,
-  Building2,
   Layers,
-  TrendingUp,
+  Edit,
+  Trash2,
 } from 'lucide-react';
 
 export const WorkerDetailPage = () => {
   const { workerId } = useParams();
   const navigate = useNavigate();
-  const { getWorkerById, attendance, allocations } = useLabour();
+  const { getWorkerById, attendance, allocations, deleteWorker } = useLabour();
+  const { addToast } = useToast();
+
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   const worker = getWorkerById(workerId);
+
+  const handleDeleteWorker = async () => {
+    if (!worker) return;
+    const res = await deleteWorker(worker.id);
+    if (res.success) {
+      addToast({ title: 'Worker Removed', message: `${worker.name} removed.`, type: 'info' });
+      navigate('/labour/workers', { replace: true });
+    }
+    setIsDeleteOpen(false);
+  };
 
   if (!worker) {
     return (
@@ -90,14 +102,29 @@ export const WorkerDetailPage = () => {
             </div>
           </div>
 
-          <div className="text-right shrink-0">
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-              Daily Wage Rate
-            </span>
-            <div className="text-2xl font-extrabold text-slate-900 mt-0.5">
-              ₹{worker.dailyRate} <span className="text-xs font-normal text-slate-500">/ day</span>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-right">
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                Daily Wage Rate
+              </span>
+              <div className="text-2xl font-extrabold text-slate-900 mt-0.5">
+                ₹{worker.dailyRate} <span className="text-xs font-normal text-slate-500">/ day</span>
+              </div>
+              <span className="text-xs text-slate-500 block">OT: ₹{worker.overtimeRate}/hr</span>
             </div>
-            <span className="text-xs text-slate-500 block">OT: ₹{worker.overtimeRate}/hr</span>
+            <Button variant="outline" size="sm" leftIcon={Edit} onClick={() => setIsEditOpen(true)}>
+              Edit
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              title="Delete Worker"
+              onClick={() => setIsDeleteOpen(true)}
+              className="text-red-600 hover:bg-red-50"
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
           </div>
         </div>
 
@@ -112,9 +139,12 @@ export const WorkerDetailPage = () => {
 
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
             <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-              Current Project Site
+              Assigned Project / Site
             </span>
-            <span className="font-bold text-slate-900 mt-0.5 block">{worker.projectName}</span>
+            <span className="font-bold text-slate-900 mt-0.5 block">
+              {worker.projectName || 'Unassigned'}
+              {worker.siteName ? ` • ${worker.siteName}` : ''}
+            </span>
           </div>
 
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -215,6 +245,22 @@ export const WorkerDetailPage = () => {
           </div>
         </Card>
       </div>
+
+      <AddWorkerModal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        editingWorker={worker}
+      />
+
+      <ConfirmationDialog
+        isOpen={isDeleteOpen}
+        onClose={() => setIsDeleteOpen(false)}
+        onConfirm={handleDeleteWorker}
+        title="Remove Worker"
+        message={`Are you sure you want to remove "${worker.name}" from your workforce directory?`}
+        confirmLabel="Remove Worker"
+        variant="danger"
+      />
     </div>
   );
 };

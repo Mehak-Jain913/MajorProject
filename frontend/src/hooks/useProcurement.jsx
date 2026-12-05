@@ -1,16 +1,9 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import {
-  INITIAL_SUPPLIERS,
-  INITIAL_PURCHASE_REQUESTS,
-  INITIAL_PURCHASE_ORDERS,
-  INITIAL_DELIVERIES,
-  INITIAL_GRNS,
-  INITIAL_PROCUREMENT_ALERTS,
-} from '../mock/procurementData';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useMaterials } from './useMaterials';
 import { useToast } from './useToast';
 import { useAuth } from './useAuth';
-import { apiClient, createSyncQueue } from '../services/api';
+import { useNotifications } from './useNotifications';
+import { apiClient } from '../services/api';
 
 const ProcurementContext = createContext({
   suppliers: [],
@@ -19,16 +12,19 @@ const ProcurementContext = createContext({
   deliveries: [],
   grns: [],
   alerts: [],
-  addSupplier: () => {},
-  createPurchaseRequest: () => {},
-  approvePurchaseRequest: () => {},
-  rejectPurchaseRequest: () => {},
-  createPurchaseOrder: () => {},
-  approvePurchaseOrder: () => {},
-  updateDeliveryStatus: () => {},
-  recordDelivery: () => {},
-  createGRN: () => {},
-  postGRN: () => {},
+  refreshProcurement: async () => {},
+  addSupplier: async () => ({ success: false }),
+  updateSupplier: async () => ({ success: false }),
+  deleteSupplier: async () => ({ success: false }),
+  createPurchaseRequest: async () => ({ success: false }),
+  approvePurchaseRequest: async () => {},
+  rejectPurchaseRequest: async () => {},
+  createPurchaseOrder: async () => ({ success: false }),
+  approvePurchaseOrder: async () => {},
+  updateDeliveryStatus: async () => {},
+  recordDelivery: async () => {},
+  createGRN: async () => ({ success: false }),
+  postGRN: async () => ({ success: false }),
   getSupplierById: () => null,
   getPurchaseRequestById: () => null,
   getPurchaseOrderById: () => null,
@@ -37,431 +33,298 @@ const ProcurementContext = createContext({
 });
 
 export const ProcurementProvider = ({ children }) => {
-  const { isAuthenticated } = useAuth();
-  const [suppliers, setSuppliers] = useState(INITIAL_SUPPLIERS);
-  const [purchaseRequests, setPurchaseRequests] = useState(INITIAL_PURCHASE_REQUESTS);
-  const [purchaseOrders, setPurchaseOrders] = useState(INITIAL_PURCHASE_ORDERS);
-  const [deliveries, setDeliveries] = useState(INITIAL_DELIVERIES);
-  const [grns, setGrns] = useState(INITIAL_GRNS);
-  const [alerts, setAlerts] = useState(INITIAL_PROCUREMENT_ALERTS);
-  const enqueueSyncRef = useRef(createSyncQueue());
-
-  const { recordStockIn, materials } = useMaterials();
+  const { isAuthenticated, user } = useAuth();
+  const { refreshMaterials } = useMaterials();
+  const { refreshNotifications } = useNotifications();
   const { addToast } = useToast();
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
+  const [suppliers, setSuppliers] = useState([]);
+  const [purchaseRequests, setPurchaseRequests] = useState([]);
+  const [purchaseOrders, setPurchaseOrders] = useState([]);
+  const [deliveries, setDeliveries] = useState([]);
+  const [grns, setGrns] = useState([]);
+  const [alerts, setAlerts] = useState([]);
 
-    apiClient
-      .get('/procurement/bootstrap')
-      .then((res) => {
-        if (cancelled || !res?.success || !res.data) return;
+  const resetState = useCallback(() => {
+    setSuppliers([]);
+    setPurchaseRequests([]);
+    setPurchaseOrders([]);
+    setDeliveries([]);
+    setGrns([]);
+    setAlerts([]);
+  }, []);
+
+  const refreshProcurement = useCallback(async () => {
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    try {
+      const res = await apiClient.get('/procurement/bootstrap');
+      if (res?.success && res.data) {
         const d = res.data;
-        if (Array.isArray(d.suppliers)) setSuppliers(d.suppliers);
-        if (Array.isArray(d.purchaseRequests)) setPurchaseRequests(d.purchaseRequests);
-        if (Array.isArray(d.purchaseOrders)) setPurchaseOrders(d.purchaseOrders);
-        if (Array.isArray(d.deliveries)) setDeliveries(d.deliveries);
-        if (Array.isArray(d.grns)) setGrns(d.grns);
-        if (Array.isArray(d.alerts)) setAlerts(d.alerts);
-      })
-      .catch((err) => {
-        console.warn('Unable to load procurement data from API, using local state:', err.message);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated]);
-
-  const getSupplierById = (id) => {
-    return suppliers.find((s) => s.id === id || s.supplierCode === id) || null;
-  };
-
-  const getPurchaseRequestById = (id) => {
-    return purchaseRequests.find((pr) => pr.id === id || pr.prNumber === id) || null;
-  };
-
-  const getPurchaseOrderById = (id) => {
-    return purchaseOrders.find((po) => po.id === id || po.poNumber === id) || null;
-  };
-
-  const getDeliveryById = (id) => {
-    return deliveries.find((d) => d.id === id || d.deliveryNumber === id) || null;
-  };
-
-  const getGRNById = (id) => {
-    return grns.find((g) => g.id === id || g.grnNumber === id) || null;
-  };
-
-  const addSupplier = (supplierData) => {
-    const newId = `SUP-${100 + suppliers.length + 1}`;
-    const newCode = `SUP-${(supplierData.name || 'VEN').slice(0, 2).toUpperCase()}-0${suppliers.length + 1}`;
-
-    const newSupplier = {
-      id: newId,
-      supplierCode: newCode,
-      name: supplierData.name || 'New Supplier',
-      category: supplierData.category || 'General Construction Materials',
-      primaryMaterials: supplierData.primaryMaterials || [],
-      contactPerson: supplierData.contactPerson || '',
-      phone: supplierData.phone || '',
-      email: supplierData.email || '',
-      address: supplierData.address || '',
-      gstNumber: supplierData.gstNumber || '',
-      status: supplierData.status || 'Active',
-      rating: 5.0,
-      totalOrders: 0,
-      completedOrders: 0,
-      delayedOrders: 0,
-      totalProcurementValue: 0,
-      averageDeliveryDays: 2.0,
-      qualityScore: 100,
-      reliabilityScore: 100,
-      lastOrderDate: new Date().toISOString().split('T')[0],
-    };
-
-    setSuppliers((prev) => [newSupplier, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/procurement/suppliers', newSupplier));
-
-    if (addToast) addToast({ type: 'success', title: 'Supplier Registered', message: `Registered ${newSupplier.name}` });
-    return { success: true, supplier: newSupplier };
-  };
-
-  const createPurchaseRequest = (prData) => {
-    const qty = parseFloat(prData.requestedQuantity) || 0;
-    if (qty <= 0) return { success: false, error: 'Requested quantity must be greater than 0.' };
-    if (!prData.materialId) return { success: false, error: 'Please select a material.' };
-    if (!prData.projectId) return { success: false, error: 'Please select a project.' };
-
-    const materialObj = materials.find((m) => m.id === prData.materialId) || { name: prData.materialName || 'Material', unit: prData.unit || 'pcs' };
-    const nextNum = 100 + purchaseRequests.length + 1;
-    const newId = `PR-${nextNum}`;
-    const prNumber = `PR-2026-${nextNum}`;
-
-    const newPR = {
-      id: newId,
-      prNumber,
-      projectId: prData.projectId,
-      projectName: prData.projectName || 'Sunrise Heights',
-      blockId: prData.blockId || '',
-      blockName: prData.blockName || 'Block A',
-      levelId: prData.levelId || '',
-      levelName: prData.levelName || 'Ground Floor',
-      taskId: prData.taskId || '',
-      taskName: prData.taskName || '',
-      requestedBy: prData.requestedBy || 'Site Supervisor',
-      materialId: prData.materialId,
-      materialName: materialObj.name,
-      requestedQuantity: qty,
-      unit: prData.unit || materialObj.unit || 'pcs',
-      requiredBy: prData.requiredBy || new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0],
-      priority: prData.priority || 'Medium',
-      reason: prData.reason || 'Site requirement',
-      notes: prData.notes || '',
-      status: 'Pending Approval',
-      createdDate: new Date().toISOString().split('T')[0],
-    };
-
-    setPurchaseRequests((prev) => [newPR, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/procurement/purchase-requests', newPR));
-
-    if (addToast) addToast({ type: 'success', title: 'Purchase Request Submitted', message: `${prNumber} created successfully.` });
-    return { success: true, purchaseRequest: newPR };
-  };
-
-  const approvePurchaseRequest = (requestId) => {
-    setPurchaseRequests((prev) =>
-      prev.map((pr) => (pr.id === requestId || pr.prNumber === requestId ? { ...pr, status: 'Approved' } : pr))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.patch(`/procurement/purchase-requests/${encodeURIComponent(requestId)}/status`, {
-        status: 'Approved',
-      })
-    );
-    if (addToast) addToast({ type: 'success', title: 'Request Approved', message: 'Purchase Request approved.' });
-  };
-
-  const rejectPurchaseRequest = (requestId) => {
-    setPurchaseRequests((prev) =>
-      prev.map((pr) => (pr.id === requestId || pr.prNumber === requestId ? { ...pr, status: 'Rejected' } : pr))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.patch(`/procurement/purchase-requests/${encodeURIComponent(requestId)}/status`, {
-        status: 'Rejected',
-      })
-    );
-    if (addToast) addToast({ type: 'warning', title: 'Request Rejected', message: 'Purchase Request rejected.' });
-  };
-
-  const createPurchaseOrder = (poData) => {
-    if (!poData.supplierId) return { success: false, error: 'Please select a supplier.' };
-    if (!poData.items || poData.items.length === 0) return { success: false, error: 'At least one item is required.' };
-
-    const supplierObj = suppliers.find((s) => s.id === poData.supplierId);
-    const nextNum = 200 + purchaseOrders.length + 1;
-    const newId = `PO-${nextNum}`;
-    const poNumber = `PO-2026-${nextNum}`;
-
-    const items = poData.items.map((item) => {
-      const q = parseFloat(item.quantity) || 0;
-      const p = parseFloat(item.unitPrice) || 0;
-      const sub = q * p;
-      const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 18;
-      const total = sub + (sub * taxRate) / 100;
-      return {
-        materialId: item.materialId,
-        materialName: item.materialName || 'Material',
-        quantity: q,
-        unit: item.unit || 'pcs',
-        unitPrice: p,
-        taxRate,
-        total,
-      };
-    });
-
-    const subtotal = items.reduce((acc, curr) => acc + curr.quantity * curr.unitPrice, 0);
-    const tax = items.reduce((acc, curr) => acc + (curr.quantity * curr.unitPrice * curr.taxRate) / 100, 0);
-    const totalAmount = subtotal + tax;
-
-    const newPO = {
-      id: newId,
-      poNumber,
-      purchaseRequestId: poData.purchaseRequestId || '',
-      supplierId: poData.supplierId,
-      supplierName: supplierObj?.name || poData.supplierName || 'Supplier',
-      projectId: poData.projectId || 'PRJ-001',
-      projectName: poData.projectName || 'Sunrise Heights',
-      items,
-      orderDate: new Date().toISOString().split('T')[0],
-      expectedDeliveryDate: poData.expectedDeliveryDate || new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-      deliveryAddress: poData.deliveryAddress || 'Site Central Depot',
-      subtotal,
-      tax,
-      totalAmount,
-      status: 'Sent to Supplier',
-      paymentStatus: 'Pending Invoice',
-      notes: poData.notes || '',
-    };
-
-    setPurchaseOrders((prev) => [newPO, ...prev]);
-
-    if (poData.purchaseRequestId) {
-      setPurchaseRequests((prev) =>
-        prev.map((pr) =>
-          pr.id === poData.purchaseRequestId || pr.prNumber === poData.purchaseRequestId
-            ? { ...pr, status: 'Converted to PO' }
-            : pr
-        )
-      );
-    }
-
-    const nextDelNum = 300 + deliveries.length + 1;
-    const deliveryId = `DEL-${nextDelNum}`;
-    const firstItem = items[0] || {};
-    const newDelivery = {
-      id: deliveryId,
-      deliveryNumber: `DEL-2026-${nextDelNum}`,
-      poId: newId,
-      poNumber,
-      supplierId: poData.supplierId,
-      supplierName: supplierObj?.name || 'Supplier',
-      projectId: poData.projectId || 'PRJ-001',
-      projectName: poData.projectName || 'Sunrise Heights',
-      materialId: firstItem.materialId,
-      materialName: firstItem.materialName,
-      unit: firstItem.unit,
-      orderedQuantity: firstItem.quantity,
-      deliveredQuantity: 0,
-      remainingQuantity: firstItem.quantity,
-      expectedDate: newPO.expectedDeliveryDate,
-      actualDate: '',
-      vehicleNumber: 'Pending Dispatch',
-      driverName: 'Unassigned',
-      status: 'Scheduled',
-    };
-
-    setDeliveries((prev) => [newDelivery, ...prev]);
-
-    enqueueSyncRef.current(() =>
-      apiClient.post('/procurement/purchase-orders', {
-        ...poData,
-        id: newId,
-        poNumber,
-        deliveryId,
-        items,
-      })
-    );
-
-    if (addToast) addToast({ type: 'success', title: 'Purchase Order Issued', message: `${poNumber} sent to ${newPO.supplierName}.` });
-    return { success: true, purchaseOrder: newPO };
-  };
-
-  const approvePurchaseOrder = (poId) => {
-    setPurchaseOrders((prev) =>
-      prev.map((po) => (po.id === poId || po.poNumber === poId ? { ...po, status: 'Approved' } : po))
-    );
-    enqueueSyncRef.current(() =>
-      apiClient.patch(`/procurement/purchase-orders/${encodeURIComponent(poId)}/approve`, {})
-    );
-    if (addToast) addToast({ type: 'success', title: 'PO Approved', message: 'Purchase order approved.' });
-  };
-
-  const updateDeliveryStatus = (deliveryId, statusData) => {
-    const updatedStatus = typeof statusData === 'string' ? statusData : statusData.status;
-
-    setDeliveries((prev) =>
-      prev.map((d) => {
-        if (d.id === deliveryId || d.deliveryNumber === deliveryId) {
-          const deliveredQty = statusData.deliveredQuantity !== undefined ? parseFloat(statusData.deliveredQuantity) : d.deliveredQuantity;
-          const remainingQty = Math.max(0, d.orderedQuantity - deliveredQty);
-          return {
-            ...d,
-            status: updatedStatus,
-            deliveredQuantity: deliveredQty,
-            remainingQuantity: remainingQty,
-            actualDate: statusData.actualDate || d.actualDate || (updatedStatus === 'Delivered' ? new Date().toISOString().split('T')[0] : ''),
-            vehicleNumber: statusData.vehicleNumber || d.vehicleNumber,
-            driverName: statusData.driverName || d.driverName,
-          };
-        }
-        return d;
-      })
-    );
-
-    const payload = typeof statusData === 'string' ? { status: statusData } : statusData;
-    enqueueSyncRef.current(() =>
-      apiClient.patch(`/procurement/deliveries/${encodeURIComponent(deliveryId)}`, payload)
-    );
-
-    if (addToast) addToast({ type: 'info', title: 'Delivery Updated', message: `Delivery status updated to ${updatedStatus}.` });
-  };
-
-  const recordDelivery = (deliveryData) => {
-    updateDeliveryStatus(deliveryData.id || deliveryData.deliveryId, deliveryData);
-  };
-
-  const createGRN = (grnData) => {
-    const nextNum = 400 + grns.length + 1;
-    const newId = `GRN-${nextNum}`;
-    const grnNumber = `GRN-2026-${nextNum}`;
-
-    const items = (grnData.items || []).map((item) => {
-      const rec = parseFloat(item.receivedQuantity) || 0;
-      const acc = parseFloat(item.acceptedQuantity) || 0;
-      const rej = parseFloat(item.rejectedQuantity) || 0;
-      return {
-        materialId: item.materialId,
-        materialName: item.materialName || 'Material',
-        unit: item.unit || 'pcs',
-        orderedQuantity: parseFloat(item.orderedQuantity) || rec,
-        receivedQuantity: rec,
-        acceptedQuantity: acc,
-        rejectedQuantity: rej,
-        remarks: item.remarks || '',
-      };
-    });
-
-    const newGRN = {
-      id: newId,
-      grnNumber,
-      poId: grnData.poId || '',
-      poNumber: grnData.poNumber || '',
-      deliveryId: grnData.deliveryId || '',
-      supplierId: grnData.supplierId || '',
-      supplierName: grnData.supplierName || 'Supplier',
-      projectId: grnData.projectId || 'PRJ-001',
-      projectName: grnData.projectName || 'Sunrise Heights',
-      receivedDate: grnData.receivedDate || new Date().toISOString().split('T')[0],
-      receivedBy: grnData.receivedBy || 'Site Inspector',
-      qualityStatus: grnData.qualityStatus || 'Under Inspection',
-      inspectionNotes: grnData.inspectionNotes || '',
-      status: 'Draft',
-      items,
-    };
-
-    setGrns((prev) => [newGRN, ...prev]);
-    enqueueSyncRef.current(() => apiClient.post('/procurement/grns', newGRN));
-
-    if (addToast) addToast({ type: 'success', title: 'GRN Created', message: `${grnNumber} created as Draft.` });
-    return { success: true, grn: newGRN };
-  };
-
-  const postGRN = (grnId) => {
-    const targetGRN = grns.find((g) => g.id === grnId || g.grnNumber === grnId);
-    if (!targetGRN) return { success: false, error: 'GRN not found.' };
-    if (targetGRN.status === 'Posted') return { success: false, error: 'GRN is already posted.' };
-
-    let totalStockAdded = 0;
-
-    (targetGRN.items || []).forEach((item) => {
-      const acceptedQty = parseFloat(item.acceptedQuantity) || 0;
-      if (acceptedQty > 0) {
-        recordStockIn(
-          {
-            materialId: item.materialId,
-            quantity: acceptedQty,
-            projectId: targetGRN.projectId,
-            projectName: targetGRN.projectName,
-            reference: targetGRN.grnNumber,
-            supplier: targetGRN.supplierName,
-            notes: `GRN Posted: ${targetGRN.inspectionNotes || 'Accepted stock entered inventory.'}`,
-          },
-          { skipApiSync: true }
-        );
-        totalStockAdded += acceptedQty;
+        setSuppliers(Array.isArray(d.suppliers) ? d.suppliers : []);
+        setPurchaseRequests(Array.isArray(d.purchaseRequests) ? d.purchaseRequests : []);
+        setPurchaseOrders(Array.isArray(d.purchaseOrders) ? d.purchaseOrders : []);
+        setDeliveries(Array.isArray(d.deliveries) ? d.deliveries : []);
+        setGrns(Array.isArray(d.grns) ? d.grns : []);
+        setAlerts(Array.isArray(d.alerts) ? d.alerts : []);
       }
-    });
+    } catch (err) {
+      console.warn('Unable to load procurement data from API:', err.message);
+    }
+  }, [isAuthenticated, resetState]);
 
-    setGrns((prev) =>
-      prev.map((g) =>
-        g.id === grnId || g.grnNumber === grnId
-          ? { ...g, status: 'Posted', qualityStatus: g.qualityStatus === 'Under Inspection' ? 'Accepted' : g.qualityStatus }
-          : g
-      )
-    );
+  useEffect(() => {
+    if (!isAuthenticated) {
+      resetState();
+      return;
+    }
+    refreshProcurement();
+  }, [isAuthenticated, user?.id, refreshProcurement, resetState]);
 
-    if (targetGRN.poId) {
-      setPurchaseOrders((prev) =>
-        prev.map((po) => {
-          if (po.id === targetGRN.poId || po.poNumber === targetGRN.poId) {
-            return { ...po, status: 'Delivered', paymentStatus: 'Pending Invoice' };
-          }
-          return po;
-        })
+  const getSupplierById = (id) =>
+    suppliers.find((s) => s.id === id || s.supplierCode === id) || null;
+
+  const getPurchaseRequestById = (id) =>
+    purchaseRequests.find((pr) => pr.id === id || pr.prNumber === id) || null;
+
+  const getPurchaseOrderById = (id) =>
+    purchaseOrders.find((po) => po.id === id || po.poNumber === id) || null;
+
+  const getDeliveryById = (id) =>
+    deliveries.find((d) => d.id === id || d.deliveryNumber === id) || null;
+
+  const getGRNById = (id) =>
+    grns.find((g) => g.id === id || g.grnNumber === id) || null;
+
+  const addSupplier = async (supplierData) => {
+    try {
+      const res = await apiClient.post('/procurement/suppliers', supplierData);
+      if (res?.success && res.data?.supplier) {
+        setSuppliers((prev) => [res.data.supplier, ...prev]);
+        refreshNotifications();
+        addToast({
+          type: 'success',
+          title: 'Supplier Registered',
+          message: `Registered ${res.data.supplier.name}`,
+        });
+        return { success: true, supplier: res.data.supplier };
+      }
+      return { success: false, error: res?.error || 'Failed to register supplier.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to register supplier.' });
+      return { success: false, error: err?.message || 'Failed to register supplier.' };
+    }
+  };
+
+  const updateSupplier = async (id, updates) => {
+    try {
+      const res = await apiClient.put(`/procurement/suppliers/${encodeURIComponent(id)}`, updates);
+      if (res?.success && res.data?.supplier) {
+        setSuppliers((prev) =>
+          prev.map((s) => (s.id === res.data.supplier.id ? res.data.supplier : s))
+        );
+        addToast({
+          type: 'success',
+          title: 'Supplier Updated',
+          message: `${res.data.supplier.name} details updated.`,
+        });
+        return { success: true, supplier: res.data.supplier };
+      }
+      return { success: false, error: res?.error || 'Failed to update supplier.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to update supplier.' });
+      return { success: false, error: err?.message || 'Failed to update supplier.' };
+    }
+  };
+
+  const deleteSupplier = async (id) => {
+    try {
+      const res = await apiClient.delete(`/procurement/suppliers/${encodeURIComponent(id)}`);
+      if (res?.success) {
+        setSuppliers((prev) => prev.filter((s) => s.id !== id && s.supplierCode !== id));
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Failed to delete supplier.' };
+    } catch (err) {
+      return { success: false, error: err?.message || 'Failed to delete supplier.' };
+    }
+  };
+
+  const createPurchaseRequest = async (prData) => {
+    try {
+      const res = await apiClient.post('/procurement/purchase-requests', prData);
+      if (res?.success && res.data?.purchaseRequest) {
+        const pr = res.data.purchaseRequest;
+        setPurchaseRequests((prev) => [pr, ...prev]);
+        refreshNotifications();
+        addToast({
+          type: 'success',
+          title: 'Purchase Request Submitted',
+          message: `${pr.prNumber} created successfully.`,
+        });
+        return { success: true, purchaseRequest: pr };
+      }
+      return { success: false, error: res?.error || 'Failed to submit purchase request.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to submit purchase request.' });
+      return { success: false, error: err?.message || 'Failed to submit purchase request.' };
+    }
+  };
+
+  const approvePurchaseRequest = async (requestId) => {
+    try {
+      const res = await apiClient.patch(
+        `/procurement/purchase-requests/${encodeURIComponent(requestId)}/status`,
+        { status: 'Approved' }
       );
+      if (res?.success && res.data?.purchaseRequest) {
+        setPurchaseRequests((prev) =>
+          prev.map((pr) =>
+            pr.id === requestId || pr.prNumber === requestId ? res.data.purchaseRequest : pr
+          )
+        );
+        addToast({ type: 'success', title: 'Request Approved', message: 'Purchase Request approved.' });
+      }
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Approval failed.' });
     }
+  };
 
-    if (targetGRN.deliveryId) {
-      setDeliveries((prev) =>
-        prev.map((d) => {
-          if (d.id === targetGRN.deliveryId || d.deliveryNumber === targetGRN.deliveryId) {
-            return {
-              ...d,
-              status: 'Delivered',
-              deliveredQuantity: d.orderedQuantity,
-              remainingQuantity: 0,
-              actualDate: new Date().toISOString().split('T')[0],
-            };
-          }
-          return d;
-        })
+  const rejectPurchaseRequest = async (requestId) => {
+    try {
+      const res = await apiClient.patch(
+        `/procurement/purchase-requests/${encodeURIComponent(requestId)}/status`,
+        { status: 'Rejected' }
       );
+      if (res?.success && res.data?.purchaseRequest) {
+        setPurchaseRequests((prev) =>
+          prev.map((pr) =>
+            pr.id === requestId || pr.prNumber === requestId ? res.data.purchaseRequest : pr
+          )
+        );
+        addToast({ type: 'warning', title: 'Request Rejected', message: 'Purchase Request rejected.' });
+      }
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Rejection failed.' });
     }
+  };
 
-    enqueueSyncRef.current(() =>
-      apiClient.post(`/procurement/grns/${encodeURIComponent(targetGRN.id)}/post`, {})
-    );
-
-    if (addToast) {
-      addToast({
-        type: 'success',
-        title: 'GRN Posted to Inventory',
-        message: `${targetGRN.grnNumber} posted! +${totalStockAdded} items added to site inventory stock.`,
-      });
+  const createPurchaseOrder = async (poData) => {
+    try {
+      const res = await apiClient.post('/procurement/purchase-orders', poData);
+      if (res?.success && res.data?.purchaseOrder) {
+        const { purchaseOrder, delivery } = res.data;
+        setPurchaseOrders((prev) => [purchaseOrder, ...prev]);
+        if (delivery) setDeliveries((prev) => [delivery, ...prev]);
+        if (poData.purchaseRequestId) {
+          setPurchaseRequests((prev) =>
+            prev.map((pr) =>
+              pr.id === poData.purchaseRequestId || pr.prNumber === poData.purchaseRequestId
+                ? { ...pr, status: 'Converted to PO' }
+                : pr
+            )
+          );
+        }
+        refreshNotifications();
+        addToast({
+          type: 'success',
+          title: 'Purchase Order Issued',
+          message: `${purchaseOrder.poNumber} sent to ${purchaseOrder.supplierName}.`,
+        });
+        return { success: true, purchaseOrder };
+      }
+      return { success: false, error: res?.error || 'Failed to create purchase order.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to create purchase order.' });
+      return { success: false, error: err?.message || 'Failed to create purchase order.' };
     }
+  };
 
-    return { success: true };
+  const approvePurchaseOrder = async (poId) => {
+    try {
+      const res = await apiClient.patch(
+        `/procurement/purchase-orders/${encodeURIComponent(poId)}/approve`,
+        {}
+      );
+      if (res?.success && res.data?.purchaseOrder) {
+        setPurchaseOrders((prev) =>
+          prev.map((po) =>
+            po.id === poId || po.poNumber === poId ? res.data.purchaseOrder : po
+          )
+        );
+        addToast({ type: 'success', title: 'PO Approved', message: 'Purchase order approved.' });
+      }
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Approval failed.' });
+    }
+  };
+
+  const updateDeliveryStatus = async (deliveryId, statusData) => {
+    try {
+      const payload = typeof statusData === 'string' ? { status: statusData } : statusData;
+      const res = await apiClient.patch(
+        `/procurement/deliveries/${encodeURIComponent(deliveryId)}`,
+        payload
+      );
+      if (res?.success && res.data?.delivery) {
+        setDeliveries((prev) =>
+          prev.map((d) =>
+            d.id === deliveryId || d.deliveryNumber === deliveryId ? res.data.delivery : d
+          )
+        );
+        refreshNotifications();
+        addToast({
+          type: 'info',
+          title: 'Delivery Updated',
+          message: `Delivery status updated to ${res.data.delivery.status}.`,
+        });
+      }
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Delivery update failed.' });
+    }
+  };
+
+  const recordDelivery = (deliveryData) =>
+    updateDeliveryStatus(deliveryData.id || deliveryData.deliveryId, deliveryData);
+
+  const createGRN = async (grnData) => {
+    try {
+      const res = await apiClient.post('/procurement/grns', grnData);
+      if (res?.success && res.data?.grn) {
+        setGrns((prev) => [res.data.grn, ...prev]);
+        addToast({
+          type: 'success',
+          title: 'GRN Created',
+          message: `${res.data.grn.grnNumber} created as Draft.`,
+        });
+        return { success: true, grn: res.data.grn };
+      }
+      return { success: false, error: res?.error || 'Failed to create GRN.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to create GRN.' });
+      return { success: false, error: err?.message || 'Failed to create GRN.' };
+    }
+  };
+
+  const postGRN = async (grnId) => {
+    try {
+      const res = await apiClient.post(`/procurement/grns/${encodeURIComponent(grnId)}/post`, {});
+      if (res?.success && res.data?.grn) {
+        await Promise.all([refreshProcurement(), refreshMaterials(), refreshNotifications()]);
+        addToast({
+          type: 'success',
+          title: 'GRN Posted to Inventory',
+          message: `${res.data.grn.grnNumber} posted and stock inventory updated.`,
+        });
+        return { success: true };
+      }
+      return { success: false, error: res?.error || 'Failed to post GRN.' };
+    } catch (err) {
+      addToast({ type: 'danger', title: 'Error', message: err?.message || 'Failed to post GRN.' });
+      return { success: false, error: err?.message || 'Failed to post GRN.' };
+    }
   };
 
   return (
@@ -473,7 +336,10 @@ export const ProcurementProvider = ({ children }) => {
         deliveries,
         grns,
         alerts,
+        refreshProcurement,
         addSupplier,
+        updateSupplier,
+        deleteSupplier,
         createPurchaseRequest,
         approvePurchaseRequest,
         rejectPurchaseRequest,

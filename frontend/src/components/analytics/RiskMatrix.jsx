@@ -10,7 +10,7 @@ export const RiskMatrix = ({ categories = [] }) => {
           <ShieldAlert className="w-5 h-5 text-amber-400" />
           <div>
             <h3 className="font-bold text-sm text-white">Construction Operational Risk Matrix</h3>
-            <p className="text-xs text-slate-400">Deterministic risk classification and empirical evidence signals</p>
+            <p className="text-xs text-slate-400">Deterministic risk classification and empirical evidence indicators</p>
           </div>
         </div>
         <span className="text-xs text-slate-400 font-mono">

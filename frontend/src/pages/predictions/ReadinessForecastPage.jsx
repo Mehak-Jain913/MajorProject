@@ -15,7 +15,7 @@ export const ReadinessForecastPage = () => {
       <div>
         <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-600 uppercase tracking-wider mb-1">
           <Sparkles className="w-4 h-4 text-amber-500" />
-          <span>Next Operational Day Forecast • Phase 9</span>
+          <span>Next Operational Day Forecast</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
           Tomorrow Readiness Forecast
@@ -95,7 +95,7 @@ export const ReadinessForecastPage = () => {
             to="/intelligence/readiness"
             className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 hover:underline"
           >
-            <span>View Phase 8 Readiness Dimensions</span>
+            <span>View Readiness Dimensions</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
         </div>

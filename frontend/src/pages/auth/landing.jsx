@@ -172,6 +172,17 @@ export const LandingPage = () => {
             </Button>
           )}
 
+          {!isAuthenticated && (
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={() => navigate('/signup')}
+              className="text-slate-200 hover:text-white hover:bg-white/10 border border-white/15 backdrop-blur-md font-semibold"
+            >
+              Sign Up
+            </Button>
+          )}
+
           <Button
             variant="secondary"
             size="md"
@@ -205,7 +216,7 @@ export const LandingPage = () => {
             and predictive risk radar inside one operational command center.
           </p>
 
-          <div className="mt-8 flex items-center gap-4 ml-52 justify-center">
+          <div className="mt-8 flex flex-wrap items-center gap-4">
 
             <Button
               variant="secondary"
@@ -217,12 +228,23 @@ export const LandingPage = () => {
               Login to BuildOps
             </Button>
 
+            {!isAuthenticated && (
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => navigate('/signup')}
+                className="bg-slate-900/70 text-white border-white/25 hover:bg-slate-800/80 hover:text-amber-300 backdrop-blur-md px-6 py-3 font-bold"
+              >
+                Create Manager Account
+              </Button>
+            )}
+
             {isAuthenticated && (
               <Button
                 variant="outline"
                 size="lg"
                 onClick={() => navigate('/dashboard')}
-                className="bg-slate-900/70 text-black border-white/20 hover:bg-slate-800/80 hover:text-white backdrop-blur-md"
+                className="bg-slate-900/70 text-white border-white/20 hover:bg-slate-800/80 hover:text-white backdrop-blur-md"
               >
                 Open Workspace
               </Button>

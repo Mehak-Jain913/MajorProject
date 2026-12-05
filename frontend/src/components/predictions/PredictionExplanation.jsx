@@ -39,7 +39,7 @@ export const PredictionExplanation = ({ prediction }) => {
         {/* WHY */}
         <div className="space-y-1 bg-slate-950/60 p-3 rounded-lg border border-slate-800/80">
           <span className="font-extrabold text-blue-400 text-[11px] uppercase tracking-wider flex items-center gap-1.5">
-            <AlertCircle className="w-3.5 h-3.5 text-blue-400" /> 2. WHY (SIGNALS & EVIDENCE)?
+            <AlertCircle className="w-3.5 h-3.5 text-blue-400" /> 2. WHY (KEY DRIVERS & EVIDENCE)?
           </span>
           <p className="text-slate-300 leading-relaxed">{evidence}</p>
         </div>

@@ -12,7 +12,7 @@ export const ProjectAnalyticsPage = () => {
   const { getProjectById, getPhasesByProjectId, getMilestonesByProjectId, getTasksByProjectId } = useProjects();
 
   const selectedProj = getProjectById(selectedProjectId) || projectAnalytics.projectBreakdown[0] || {};
-  const activeProjectId = selectedProj.id || 'PRJ-001';
+  const activeProjectId = selectedProj.id || '';
 
   const phases = getPhasesByProjectId(activeProjectId);
   const milestones = getMilestonesByProjectId(activeProjectId);
@@ -26,7 +26,7 @@ export const ProjectAnalyticsPage = () => {
           <span>Detailed Project Analytics</span>
         </div>
         <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-          Project & Schedule Performance: {selectedProj.name || 'Sunrise Heights'}
+          Project & Schedule Performance: {selectedProj.name || 'All Projects'}
         </h1>
         <p className="text-sm text-slate-500 mt-0.5">
           Detailed phase completion, task matrix variance, milestone tracking and project timeline health.

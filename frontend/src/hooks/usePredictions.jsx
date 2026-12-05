@@ -201,15 +201,9 @@ export const PredictionProvider = ({ children }) => {
     return trades.map((trade) => {
       // Find available workers from worker directory
       const tradeWorkers = workers.filter((w) => w.trade === trade || w.role === trade);
-      const available = tradeWorkers.length > 0 ? tradeWorkers.length : (trade === 'Mason' ? 14 : trade === 'Helper' ? 22 : trade === 'Bar Bender' ? 8 : 4);
-
-      // Derive required workers from active tasks & allocations
-      let required = available;
-      if (trade === 'Mason') required = 18;
-      else if (trade === 'Helper') required = 26;
-      else if (trade === 'Bar Bender') required = 10;
-      else if (trade === 'Carpenter') required = 6;
-      else if (trade === 'Electrician') required = 5;
+      const available = tradeWorkers.length;
+      const tradeAllocations = allocations.filter((a) => a.trade === trade);
+      const required = tradeAllocations.reduce((sum, a) => sum + (parseInt(a.requiredWorkers, 10) || 0), 0) || available;
 
       const gap = available - required; // negative indicates shortage
       const isShortage = gap < 0;
@@ -262,7 +256,7 @@ export const PredictionProvider = ({ children }) => {
 
     const actualProgress = selectedPrj ? (selectedPrj.progress || 0) : projectAnalytics.avgActualProgress;
     const plannedProgress = selectedPrj
-      ? (selectedPrj.status === 'Completed' ? 100 : selectedPrj.id === 'PRJ-001' ? 68 : 70)
+      ? (selectedPrj.status === 'Completed' ? 100 : 70)
       : projectAnalytics.avgPlannedProgress;
 
     const variance = actualProgress - plannedProgress; // e.g. -6%
@@ -380,18 +374,18 @@ export const PredictionProvider = ({ children }) => {
   // -------------------------------------------------------------
   const forecastProjectCost = useMemo(() => {
     const filteredProjects = filterByProject(projects, 'id');
-    const totalBudget = filteredProjects.reduce((sum, p) => sum + (parseFloat(p.budget) || 0), 0) || 125000000;
-    const totalSpent = filteredProjects.reduce((sum, p) => sum + (parseFloat(p.spent) || 0), 0) || 52000000;
+    const totalBudget = filteredProjects.reduce((sum, p) => sum + (parseFloat(p.budget) || 0), 0);
+    const totalSpent = filteredProjects.reduce((sum, p) => sum + (parseFloat(p.spent) || 0), 0);
     const avgProgress = filteredProjects.length > 0
       ? Math.round(filteredProjects.reduce((sum, p) => sum + (parseFloat(p.progress) || 0), 0) / filteredProjects.length)
-      : 42;
+      : 0;
 
     // Derived Burn Rate = Spend / (Progress / 100)
-    const progressDecimal = Math.max(0.05, avgProgress / 100);
-    const estimatedCostAtCompletion = Math.round(totalSpent / progressDecimal);
+    const progressDecimal = avgProgress > 0 ? Math.max(0.05, avgProgress / 100) : 1;
+    const estimatedCostAtCompletion = totalSpent > 0 ? Math.round(totalSpent / progressDecimal) : 0;
     const EAC = estimatedCostAtCompletion;
-    const forecastVariance = EAC - totalBudget;
-    const forecastVariancePct = Math.round((forecastVariance / totalBudget) * 100 * 10) / 10;
+    const forecastVariance = totalBudget > 0 ? EAC - totalBudget : 0;
+    const forecastVariancePct = totalBudget > 0 ? Math.round((forecastVariance / totalBudget) * 100 * 10) / 10 : 0;
 
     let costRiskStatus = 'Under Budget';
     let severity = 'LOW';
@@ -495,7 +489,7 @@ export const PredictionProvider = ({ children }) => {
       explanation: change < 0
         ? `Tomorrow readiness is projected to decline from ${currentReadiness}% to ${forecastReadiness}% due to unresolved material stockout risks and trade workforce deficits.`
         : `Tomorrow site readiness remains stable at ${forecastReadiness}%.`,
-      evidence: `Active risk signals: ${mainDrivers.join('; ')}.`,
+      evidence: `Active risk factors: ${mainDrivers.join('; ')}.`,
       assumptions: 'Assumes overnight site store replenishment and morning worker attendance.',
       recommendedAction: severity !== 'LOW'
         ? `Resolve high-priority site issues tonight and verify morning material gate entry pass.`

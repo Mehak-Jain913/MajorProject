@@ -4,6 +4,7 @@ import { createSchemaOptions } from './schemaOptions.js';
 const materialSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     code: { type: String, required: true, index: true },
     name: { type: String, required: true },
     category: { type: String, default: 'Other' },
@@ -11,6 +12,8 @@ const materialSchema = new mongoose.Schema(
     reorderLevel: { type: Number, default: 0 },
     minimumStock: { type: Number, default: 0 },
     unitPrice: { type: Number, default: 0 },
+    defaultSupplier: { type: String, default: '' },
+    description: { type: String, default: '' },
   },
   createSchemaOptions()
 );
@@ -18,6 +21,7 @@ const materialSchema = new mongoose.Schema(
 const inventorySchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     materialId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     quantityAvailable: { type: Number, default: 0 },
@@ -31,6 +35,7 @@ const inventorySchema = new mongoose.Schema(
 const stockMovementSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     materialId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     type: { type: String, required: true },
@@ -43,6 +48,7 @@ const stockMovementSchema = new mongoose.Schema(
 const materialRequestSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     materialId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     requestedQuantity: { type: Number, required: true },
@@ -54,6 +60,7 @@ const materialRequestSchema = new mongoose.Schema(
 const consumptionSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     materialId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     plannedQuantity: { type: Number, default: 0 },
@@ -66,6 +73,7 @@ const consumptionSchema = new mongoose.Schema(
 const wastageSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    managerId: { type: String, required: true, index: true },
     materialId: { type: String, required: true, index: true },
     projectId: { type: String, required: true, index: true },
     quantity: { type: Number, required: true },
@@ -78,7 +86,8 @@ const wastageSchema = new mongoose.Schema(
 const materialAlertSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
-    projectId: { type: String, default: 'PRJ-001', index: true },
+    managerId: { type: String, required: true, index: true },
+    projectId: { type: String, default: '', index: true },
     severity: { type: String, default: 'warning' },
     title: { type: String, required: true },
   },
@@ -87,11 +96,14 @@ const materialAlertSchema = new mongoose.Schema(
 
 const materialMetaSchema = new mongoose.Schema(
   {
-    key: { type: String, required: true, unique: true },
+    managerId: { type: String, required: true, index: true },
+    key: { type: String, required: true },
     data: { type: mongoose.Schema.Types.Mixed, required: true },
   },
   createSchemaOptions()
 );
+
+materialMetaSchema.index({ managerId: 1, key: 1 }, { unique: true });
 
 export const Material = mongoose.model('Material', materialSchema);
 export const Inventory = mongoose.model('Inventory', inventorySchema);

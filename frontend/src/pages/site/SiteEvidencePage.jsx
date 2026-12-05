@@ -15,7 +15,7 @@ export const SiteEvidencePage = () => {
   const { projects, blocks, levels } = useProjects();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [projectId, setProjectId] = useState(projects[0]?.id || 'PRJ-001');
+  const [projectId, setProjectId] = useState(projects[0]?.id || '');
   const [blockId, setBlockId] = useState('');
   const [levelId, setLevelId] = useState('');
   const [type, setType] = useState('Progress');
@@ -37,7 +37,7 @@ export const SiteEvidencePage = () => {
 
     addSiteEvidence({
       projectId,
-      projectName: proj?.name || 'Sunrise Heights',
+      projectName: proj?.name || '',
       blockId,
       blockName: blk?.name || 'Block A',
       levelId,
@@ -60,7 +60,7 @@ export const SiteEvidencePage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <Camera className="w-6 h-6 text-amber-400" />
             Site Photographic Evidence & Inspection Gallery
           </h1>
