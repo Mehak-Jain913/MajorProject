@@ -167,6 +167,13 @@ export const getMe = asyncHandler(async (req, res) => {
   });
 });
 
+export const logout = asyncHandler(async (_req, res) => {
+  return res.json({
+    success: true,
+    message: 'Logged out successfully.',
+  });
+});
+
 export const updateProfile = asyncHandler(async (req, res) => {
   const { name, email, companyName, phone, avatarUrl, preferences } = req.body || {};
 

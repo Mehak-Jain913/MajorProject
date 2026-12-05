@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { NAVIGATION_ITEMS } from '../../constants/navigation';
 import { useRole } from '../../hooks/useRole';
+import { useAuth } from '../../hooks/useAuth';
 import { useNotifications } from '../../hooks/useNotifications';
+import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/cn';
 import {
   HardHat,
   ChevronDown,
   ChevronRight,
+  LogOut,
   X,
 } from 'lucide-react';
 
@@ -16,7 +19,10 @@ import {
  */
 export const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed }) => {
   const { isRole } = useRole();
+  const { logout } = useAuth();
   const { unreadCount } = useNotifications();
+  const { addToast } = useToast();
+  const navigate = useNavigate();
   const location = useLocation();
   const [openSubmenus, setOpenSubmenus] = useState(() => {
     const activeParent = NAVIGATION_ITEMS.find(
@@ -160,6 +166,26 @@ export const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed }) => {
             </NavLink>
           );
         })}
+      </div>
+      {/* Footer Logout Button */}
+      <div className="p-3 border-t border-slate-800 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            if (onCloseMobile) onCloseMobile();
+            logout();
+            addToast({
+              title: 'Signed Out',
+              message: 'You have been logged out of BuildOps.',
+              type: 'info',
+            });
+            navigate('/', { replace: true });
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold text-red-300 hover:bg-red-500/15 hover:text-red-200 transition-colors cursor-pointer"
+        >
+          <LogOut className="w-4 h-4 shrink-0" />
+          {!isCollapsed && <span>Logout</span>}
+        </button>
       </div>
     </div>
   );

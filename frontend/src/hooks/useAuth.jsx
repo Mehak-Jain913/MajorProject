@@ -63,12 +63,17 @@ export const AuthProvider = ({ children }) => {
           localStorage.removeItem(AUTH_STORAGE_KEY);
           sessionStorage.removeItem(AUTH_STORAGE_KEY);
         }
-      } catch (err) {
-        if (err?.status === 401) {
+        if (err?.status === 401 || err?.status === 403) {
           localStorage.removeItem(AUTH_STORAGE_KEY);
           sessionStorage.removeItem(AUTH_STORAGE_KEY);
+          setUser(null);
+          setRole(ROLES.ADMIN);
+          setIsAuthenticated(false);
         } else {
           console.warn('Failed to verify authentication session:', err);
+          setUser(null);
+          setRole(ROLES.ADMIN);
+          setIsAuthenticated(false);
         }
       } finally {
         setIsLoading(false);
@@ -76,6 +81,16 @@ export const AuthProvider = ({ children }) => {
     };
 
     initSession();
+
+    const handleStorageSync = (e) => {
+      if (e.key === AUTH_STORAGE_KEY && !e.newValue) {
+        setUser(null);
+        setRole(ROLES.ADMIN);
+        setIsAuthenticated(false);
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
   }, []);
 
   const login = async (email, password, rememberMe = false) => {
@@ -124,23 +139,9 @@ export const AuthProvider = ({ children }) => {
         companyName,
       });
 
-      if (res?.success && res.user && res.token) {
-        const authenticatedUser = { ...res.user, token: res.token };
-        const authData = {
-          user: authenticatedUser,
-          token: res.token,
-          loginAt: new Date().toISOString(),
-        };
-
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        sessionStorage.removeItem(AUTH_STORAGE_KEY);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-
-        setUser(authenticatedUser);
-        setRole(authenticatedUser.role || ROLES.ADMIN);
-        setIsAuthenticated(true);
-
-        return { success: true, user: authenticatedUser };
+      if (res?.success && res.user) {
+        // Do not auto-login or persist session on signup so the user signs in explicitly
+        return { success: true, user: res.user };
       }
 
       return {
@@ -188,11 +189,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    apiClient.post('/auth/logout').catch(() => {});
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
     setUser(null);
     setRole(ROLES.ADMIN);
     setIsAuthenticated(false);
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    sessionStorage.removeItem(AUTH_STORAGE_KEY);
   };
 
   return (

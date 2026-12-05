@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, HardHat, LogIn, UserPlus } from 'lucide-react';
+import { ArrowRight, HardHat, LogIn, UserPlus, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { useAuth } from '../../hooks/useAuth';
 import bgVideo from '../../bgvideo.mp4';
@@ -12,6 +12,7 @@ export const LandingPage = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const videoRef = useRef(null);
+  const [isMusicOn, setIsMusicOn] = useState(false);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,8 +21,34 @@ export const LandingPage = () => {
     }
   }, []);
 
+  const handleToggleAudio = async () => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    try {
+      if (isMusicOn) {
+        videoEl.muted = true;
+        setIsMusicOn(false);
+      } else {
+        videoEl.muted = false;
+        if (videoEl.paused) {
+          await videoEl.play();
+        }
+        setIsMusicOn(true);
+      }
+    } catch (error) {
+      videoEl.muted = true;
+      setIsMusicOn(false);
+      console.error('Unable to toggle video audio:', error);
+    }
+  };
+
   const handleOpenWorkspace = () => {
-    navigate(isAuthenticated ? '/dashboard' : '/login');
+    if (isAuthenticated) {
+      navigate('/dashboard');
+    } else {
+      navigate('/login', { state: { from: { pathname: '/dashboard' } } });
+    }
   };
 
   return (
@@ -30,7 +57,7 @@ export const LandingPage = () => {
       <video
         autoPlay
         ref={videoRef}
-        muted
+        muted={!isMusicOn}
         loop
         playsInline
         preload="auto"
@@ -48,7 +75,7 @@ export const LandingPage = () => {
       />
 
       {/* Top Navigation */}
-      <header className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between gap-4">
+      <header className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold shadow-lg shadow-amber-500/20">
             <HardHat className="w-6 h-6 stroke-[2.5]" />
@@ -64,7 +91,29 @@ export const LandingPage = () => {
           </div>
         </div>
 
-        <nav aria-label="Landing Navigation" className="flex items-center gap-2.5">
+        <nav aria-label="Landing Navigation" className="flex flex-wrap items-center gap-2.5">
+          {/* Background Video Audio Mute/Unmute Control */}
+          <button
+            type="button"
+            onClick={handleToggleAudio}
+            aria-label={isMusicOn ? 'Mute background video audio' : 'Unmute background video audio'}
+            aria-pressed={isMusicOn}
+            title={isMusicOn ? 'Mute audio' : 'Unmute audio'}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-slate-900/90 hover:bg-slate-800 border border-white/25 text-white backdrop-blur-md transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
+          >
+            {isMusicOn ? (
+              <>
+                <Volume2 className="w-4 h-4 text-amber-400" />
+                <span>Mute</span>
+              </>
+            ) : (
+              <>
+                <VolumeX className="w-4 h-4 text-slate-200" />
+                <span>Unmute</span>
+              </>
+            )}
+          </button>
+
           {!isAuthenticated ? (
             <>
               <Button
@@ -72,7 +121,7 @@ export const LandingPage = () => {
                 size="md"
                 leftIcon={UserPlus}
                 onClick={() => navigate('/signup')}
-                className="bg-slate-900/90 text-white hover:bg-slate-800 hover:text-white border-white/25 font-semibold"
+                className="bg-slate-900/90 text-white hover:bg-slate-800 hover:text-white border-white/30 font-bold"
               >
                 Sign Up
               </Button>
@@ -90,7 +139,7 @@ export const LandingPage = () => {
             <button
               type="button"
               onClick={() => navigate('/dashboard')}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-[#000000] text-[#FFFFFF] hover:bg-neutral-900 hover:text-[#FFFFFF] border border-white/30 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-bold bg-[#000000] text-[#FFFFFF] hover:bg-neutral-900 hover:text-[#FFFFFF] border border-white/30 transition-colors cursor-pointer"
             >
               Dashboard
               <ArrowRight className="w-4 h-4" />
@@ -153,18 +202,18 @@ export const LandingPage = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-slate-100 font-semibold">
+          <div className="flex flex-wrap items-center gap-5 text-slate-100">
             <Link
               to="/login"
-              className="text-slate-100 hover:text-amber-400 underline-offset-4 hover:underline transition-colors"
+              className="font-bold text-slate-100 hover:text-amber-400 underline-offset-4 hover:underline transition-colors"
             >
-              Project Manager Login
+              Login
             </Link>
             <Link
               to="/signup"
-              className="text-slate-100 hover:text-amber-400 underline-offset-4 hover:underline transition-colors"
+              className="font-bold text-slate-100 hover:text-amber-400 underline-offset-4 hover:underline transition-colors"
             >
-              Create Account
+              Sign Up
             </Link>
             <span className="text-slate-300 font-medium">
               Projects &bull; Materials &bull; Labour &bull; Procurement

@@ -99,11 +99,17 @@ export const SignUpPage = () => {
       if (res.success && res.user) {
         setIsSuccess(true);
         addToast({
-          title: 'Workspace Created',
-          message: `Welcome to BuildOps, ${res.user.name}. Your Project Manager workspace is ready.`,
+          title: 'Account Created',
+          message: 'Registration successful! Please sign in with your email and password.',
           type: 'success',
         });
-        navigate('/dashboard', { replace: true });
+        navigate('/login', {
+          replace: true,
+          state: {
+            signupSuccess: true,
+            registeredEmail: res.user.email || formData.email.trim(),
+          },
+        });
       } else {
         setIsLoading(false);
         setAuthError(res.error || 'Unable to register account.');

@@ -25,7 +25,7 @@ export const Topbar = ({ onOpenMobile }) => {
       message: 'You have been successfully logged out of BuildOps.',
       type: 'info',
     });
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   };
 
   const userName = user?.name || 'Project Manager';

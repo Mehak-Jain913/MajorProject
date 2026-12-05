@@ -13,10 +13,13 @@ export const LoginPage = () => {
   const { login } = useAuth();
   const { addToast } = useToast();
 
-  const [email, setEmail] = useState('');
+  const registeredEmail = location.state?.registeredEmail || '';
+  const signupSuccess = Boolean(location.state?.signupSuccess);
+
+  const [email, setEmail] = useState(registeredEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [authError, setAuthError] = useState('');
@@ -84,6 +87,19 @@ export const LoginPage = () => {
           Access your construction sites, workforce, and material workspace
         </p>
       </div>
+
+      {signupSuccess && !authError && !isSuccess && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span className="text-xs font-semibold">
+            Account created! Enter your password to sign in to your workspace.
+          </span>
+        </div>
+      )}
 
       {authError && (
         <div
