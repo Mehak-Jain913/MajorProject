@@ -12,9 +12,11 @@ import { CreateTaskModal } from '../../components/projects/CreateTaskModal';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { useProjects } from '../../hooks/useProjects';
 import { useLabour } from '../../hooks/useLabour';
+import { useAuth } from '../../hooks/useAuth';
 import { useSiteOperations } from '../../hooks/useSiteOperations';
 import { useToast } from '../../hooks/useToast';
 import { formatLakhs } from '../../utils/formatters';
+import { calculateDurationDays } from '../../utils/dateUtils';
 import {
   Building2,
   MapPin,
@@ -48,6 +50,7 @@ export const ProjectDetailPage = () => {
     deleteProject,
   } = useProjects();
   const { supervisors } = useLabour();
+  const { user } = useAuth();
   const { siteIssues } = useSiteOperations();
   const { addToast } = useToast();
 
@@ -187,26 +190,34 @@ export const ProjectDetailPage = () => {
         {/* Header Summary Grid (Key Metadata) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-4 border-t border-slate-100 text-xs">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+            <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
               Project Manager
             </span>
             <span className="font-extrabold text-slate-900 mt-0.5 block truncate">
-              {project.manager}
+              {user?.name || project.manager}
             </span>
           </div>
 
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+            <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
               Start Date
             </span>
-            <span className="font-bold text-slate-800 mt-0.5 block">{project.startDate}</span>
+            <span className="font-bold text-slate-800 mt-0.5 block">{project.startDate || 'TBD'}</span>
           </div>
 
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+            <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
               Target Completion
             </span>
-            <span className="font-bold text-amber-700 mt-0.5 block">{project.targetDate}</span>
+            <span className="font-bold text-amber-700 mt-0.5 block">{project.targetDate || 'TBD'}</span>
+            {(() => {
+              const dur = project.durationDays || calculateDurationDays(project.startDate, project.targetDate);
+              return dur > 0 ? (
+                <span className="text-[10px] text-slate-600 font-semibold block mt-0.5">
+                  Duration: {dur} days
+                </span>
+              ) : null;
+            })()}
           </div>
 
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70">

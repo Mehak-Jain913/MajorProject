@@ -153,11 +153,11 @@ export const GRNModal = ({ isOpen, onClose, selectedDelivery = null, grnToPost =
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-            <Button variant="ghost" type="button" onClick={onClose}>
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+            <Button variant="outline" type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant="emerald" type="button" onClick={handlePostExisting} className="gap-2">
+            <Button variant="success" type="button" onClick={handlePostExisting} className="gap-2">
               <Warehouse className="w-4 h-4" />
               <span>Post Stock IN Now</span>
             </Button>
@@ -166,13 +166,13 @@ export const GRNModal = ({ isOpen, onClose, selectedDelivery = null, grnToPost =
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           {errors.quantityCheck && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-300 font-medium">
+            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 font-medium">
               {errors.quantityCheck}
             </div>
           )}
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Select Delivery *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Select Delivery *</label>
             <Select
               value={deliveryId}
               onChange={(e) => setDeliveryId(e.target.value)}
@@ -183,44 +183,47 @@ export const GRNModal = ({ isOpen, onClose, selectedDelivery = null, grnToPost =
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3 border-t border-b border-slate-800 py-3">
+          <div className="grid grid-cols-3 gap-3 border-t border-b border-slate-200 py-3">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Received Qty *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Received Qty *</label>
               <Input
                 type="number"
+                min="0.01"
                 step="any"
                 value={receivedQty}
                 onChange={(e) => setReceivedQty(e.target.value)}
               />
-              {errors.receivedQty && <span className="text-rose-400 text-[10px]">{errors.receivedQty}</span>}
+              {errors.receivedQty && <span className="text-red-600 text-[11px] font-medium">{errors.receivedQty}</span>}
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Accepted Qty *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Accepted Qty *</label>
               <Input
                 type="number"
+                min="0"
                 step="any"
                 value={acceptedQty}
                 onChange={(e) => setAcceptedQty(e.target.value)}
               />
-              {errors.acceptedQty && <span className="text-rose-400 text-[10px]">{errors.acceptedQty}</span>}
+              {errors.acceptedQty && <span className="text-red-600 text-[11px] font-medium">{errors.acceptedQty}</span>}
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Rejected Qty *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Rejected Qty *</label>
               <Input
                 type="number"
+                min="0"
                 step="any"
                 value={rejectedQty}
                 onChange={(e) => setRejectedQty(e.target.value)}
               />
-              {errors.rejectedQty && <span className="text-rose-400 text-[10px]">{errors.rejectedQty}</span>}
+              {errors.rejectedQty && <span className="text-red-600 text-[11px] font-medium">{errors.rejectedQty}</span>}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Quality Inspection Status</label>
+              <label className="block text-slate-700 font-semibold mb-1">Quality Inspection Status</label>
               <Select
                 value={qualityStatus}
                 onChange={(e) => setQualityStatus(e.target.value)}
@@ -234,7 +237,7 @@ export const GRNModal = ({ isOpen, onClose, selectedDelivery = null, grnToPost =
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Inspection Notes / Batch #</label>
+              <label className="block text-slate-700 font-semibold mb-1">Inspection Notes / Batch #</label>
               <Input
                 value={inspectionNotes}
                 onChange={(e) => setInspectionNotes(e.target.value)}
@@ -243,13 +246,13 @@ export const GRNModal = ({ isOpen, onClose, selectedDelivery = null, grnToPost =
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-            <Button variant="ghost" type="button" onClick={onClose}>
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+            <Button variant="outline" type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant="emerald" type="submit" className="gap-2">
+            <Button variant="success" type="submit" className="gap-2">
               <CheckCircle2 className="w-4 h-4" />
-              <span>Create & Post GRN to Stock</span>
+              <span>Create &amp; Post GRN to Stock</span>
             </Button>
           </div>
         </form>

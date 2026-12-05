@@ -32,18 +32,18 @@ export const WorkProgressPage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <TrendingUp className="w-6 h-6 text-amber-400" />
-            Actual Work Progress & Schedule Variance
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <TrendingUp className="w-6 h-6 text-amber-600" />
+            Actual Work Progress &amp; Schedule Variance
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
             Field execution progress tracking, planned vs completed quantities, schedule variance, and task bottlenecks.
           </p>
         </div>
 
-        <Button variant="amber" onClick={() => { setSelectedProgress(null); setIsModalOpen(true); }} className="gap-2 shrink-0">
+        <Button variant="secondary" onClick={() => { setSelectedProgress(null); setIsModalOpen(true); }} className="gap-2 shrink-0">
           <Plus className="w-4 h-4" />
           <span>Log Progress Update</span>
         </Button>
@@ -80,11 +80,11 @@ export const WorkProgressPage = () => {
         />
       </div>
 
-      {/* Task Progress Intelligence Chart (Section 13) */}
-      <Card className="bg-slate-900 border-slate-800 p-5 space-y-3">
-        <div className="border-b border-slate-800 pb-2">
-          <h3 className="font-bold text-white text-base">Task Execution Intelligence: Planned vs Actual Quantity</h3>
-          <span className="text-xs text-slate-400">Quantitative variance comparison across site tasks</span>
+      {/* Task Progress Intelligence Chart */}
+      <Card className="p-5 space-y-3">
+        <div className="border-b border-slate-200 pb-2">
+          <h3 className="font-bold text-slate-900 text-base">Task Execution Overview: Planned vs Actual Quantity</h3>
+          <span className="text-xs text-slate-500">Quantitative variance comparison across site tasks</span>
         </div>
         <BarChartContainer
           title=""

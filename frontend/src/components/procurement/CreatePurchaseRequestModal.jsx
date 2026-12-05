@@ -106,14 +106,14 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
     <Modal isOpen={isOpen} onClose={onClose} title="Create Purchase Request (PR)" maxWidth="2xl">
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         {errors.form && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-300">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 font-medium">
             {errors.form}
           </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Project *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Project *</label>
             <Select
               value={projectId}
               onChange={(e) => {
@@ -123,11 +123,11 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
               }}
               options={projects.map((p) => ({ value: p.id, label: `${p.name} (${p.code})` }))}
             />
-            {errors.projectId && <span className="text-rose-400 text-[10px]">{errors.projectId}</span>}
+            {errors.projectId && <span className="text-red-600 text-[11px] font-medium">{errors.projectId}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Block / Area</label>
+            <label className="block text-slate-700 font-semibold mb-1">Block / Area</label>
             <Select
               value={blockId}
               onChange={(e) => {
@@ -142,7 +142,7 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Floor / Level</label>
+            <label className="block text-slate-700 font-semibold mb-1">Floor / Level</label>
             <Select
               value={levelId}
               onChange={(e) => setLevelId(e.target.value)}
@@ -155,7 +155,7 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Associated Task</label>
+            <label className="block text-slate-700 font-semibold mb-1">Associated Task</label>
             <Select
               value={taskId}
               onChange={(e) => setTaskId(e.target.value)}
@@ -167,10 +167,10 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        <div className="border-t border-slate-800 pt-3">
+        <div className="border-t border-slate-200 pt-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-slate-300 font-semibold mb-1">Material Catalog Item *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Material Catalog Item *</label>
               <Select
                 value={materialId}
                 onChange={(e) => setMaterialId(e.target.value)}
@@ -179,11 +179,11 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
                   label: `${m.name} [${m.category}] — Stock Unit: ${m.unit}`,
                 }))}
               />
-              {errors.materialId && <span className="text-rose-400 text-[10px]">{errors.materialId}</span>}
+              {errors.materialId && <span className="text-red-600 text-[11px] font-medium">{errors.materialId}</span>}
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Priority</label>
+              <label className="block text-slate-700 font-semibold mb-1">Priority</label>
               <Select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
@@ -197,19 +197,20 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Quantity *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Quantity *</label>
               <Input
                 type="number"
+                min="0.01"
                 step="any"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 placeholder="e.g. 500"
               />
-              {errors.quantity && <span className="text-rose-400 text-[10px]">{errors.quantity}</span>}
+              {errors.quantity && <span className="text-red-600 text-[11px] font-medium">{errors.quantity}</span>}
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Unit</label>
+              <label className="block text-slate-700 font-semibold mb-1">Unit</label>
               <Select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
@@ -218,20 +219,21 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Required By Date *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Required By Date *</label>
               <Input
                 type="date"
+                min={new Date().toISOString().split('T')[0]}
                 value={requiredBy}
                 onChange={(e) => setRequiredBy(e.target.value)}
               />
-              {errors.requiredBy && <span className="text-rose-400 text-[10px]">{errors.requiredBy}</span>}
+              {errors.requiredBy && <span className="text-red-600 text-[11px] font-medium">{errors.requiredBy}</span>}
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Reason / Scope</label>
+            <label className="block text-slate-700 font-semibold mb-1">Reason / Scope</label>
             <Input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -239,7 +241,7 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
             />
           </div>
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Additional Notes</label>
+            <label className="block text-slate-700 font-semibold mb-1">Additional Notes</label>
             <Input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -248,11 +250,11 @@ export const CreatePurchaseRequestModal = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-          <Button variant="ghost" type="button" onClick={onClose}>
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+          <Button variant="outline" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="amber" type="submit">
+          <Button variant="primary" type="submit">
             Submit Purchase Request
           </Button>
         </div>

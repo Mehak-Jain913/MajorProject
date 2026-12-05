@@ -27,18 +27,18 @@ export const PurchaseOrdersPage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <ReceiptText className="w-6 h-6 text-amber-400" />
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <ReceiptText className="w-6 h-6 text-amber-600" />
             Purchase Orders (PO)
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
-            Binding commercial contracts, 18% GST calculation, vendor order dispatch, and delivery tracking.
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            Binding commercial contracts, GST calculation, vendor order dispatch, and delivery tracking.
           </p>
         </div>
 
-        <Button variant="amber" onClick={() => setIsPOModalOpen(true)} className="gap-2 shrink-0">
+        <Button variant="secondary" onClick={() => setIsPOModalOpen(true)} className="gap-2 shrink-0">
           <Plus className="w-4 h-4" />
           <span>Issue Purchase Order</span>
         </Button>

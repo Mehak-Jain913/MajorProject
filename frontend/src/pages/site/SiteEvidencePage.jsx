@@ -58,18 +58,18 @@ export const SiteEvidencePage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <Camera className="w-6 h-6 text-amber-400" />
-            Site Photographic Evidence & Inspection Gallery
+            <Camera className="w-6 h-6 text-amber-600" />
+            Site Photographic Evidence &amp; Inspection Gallery
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
             Work progress snapshots, material delivery verification, safety observations, and quality audit photos.
           </p>
         </div>
 
-        <Button variant="amber" onClick={() => setIsModalOpen(true)} className="gap-2 shrink-0">
+        <Button variant="secondary" onClick={() => setIsModalOpen(true)} className="gap-2 shrink-0">
           <Plus className="w-4 h-4" />
           <span>Capture Site Photo</span>
         </Button>
@@ -82,7 +82,7 @@ export const SiteEvidencePage = () => {
         <form onSubmit={handleSavePhoto} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Project *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Project *</label>
               <Select
                 value={projectId}
                 onChange={(e) => setProjectId(e.target.value)}
@@ -91,7 +91,7 @@ export const SiteEvidencePage = () => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Evidence Type *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Evidence Type *</label>
               <Select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
@@ -100,7 +100,7 @@ export const SiteEvidencePage = () => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Block / Area</label>
+              <label className="block text-slate-700 font-semibold mb-1">Block / Area</label>
               <Select
                 value={blockId}
                 onChange={(e) => setBlockId(e.target.value)}
@@ -112,7 +112,7 @@ export const SiteEvidencePage = () => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Floor Level</label>
+              <label className="block text-slate-700 font-semibold mb-1">Floor Level</label>
               <Select
                 value={levelId}
                 onChange={(e) => setLevelId(e.target.value)}
@@ -126,7 +126,7 @@ export const SiteEvidencePage = () => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Photo Title *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Photo Title *</label>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -136,7 +136,7 @@ export const SiteEvidencePage = () => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Description / Observations</label>
+            <label className="block text-slate-700 font-semibold mb-1">Description / Observations</label>
             <Textarea
               rows={2}
               value={description}
@@ -147,25 +147,25 @@ export const SiteEvidencePage = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Captured By</label>
+              <label className="block text-slate-700 font-semibold mb-1">Captured By</label>
               <Input value={capturedBy} onChange={(e) => setCapturedBy(e.target.value)} />
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Sample Mock Image URL</label>
+              <label className="block text-slate-700 font-semibold mb-1">Photo Image URL</label>
               <Input
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://images.unsplash.com/..."
+                placeholder="https://..."
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-            <Button variant="ghost" type="button" onClick={() => setIsModalOpen(false)}>
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+            <Button variant="outline" type="button" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button variant="amber" type="submit">
+            <Button variant="primary" type="submit">
               Save Photo to Gallery
             </Button>
           </div>

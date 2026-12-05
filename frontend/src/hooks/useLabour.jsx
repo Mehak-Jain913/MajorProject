@@ -1,7 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiClient } from '../services/api';
 import { useAuth } from './useAuth';
 import { useNotifications } from './useNotifications';
+import { useProjects } from './useProjects';
+import { computeLabourCosts } from '../utils/labourCost';
 
 const LabourContext = createContext({
   workers: [],
@@ -31,13 +33,14 @@ const LabourContext = createContext({
 export const LabourProvider = ({ children }) => {
   const { isAuthenticated, user } = useAuth();
   const { refreshNotifications } = useNotifications();
+  const { projects } = useProjects();
   const [workers, setWorkers] = useState([]);
   const [supervisors, setSupervisors] = useState([]);
   const [contractors, setContractors] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [allocations, setAllocations] = useState([]);
   const [productivity, setProductivity] = useState([]);
-  const [costs, setCosts] = useState({});
+  const [serverCosts, setServerCosts] = useState({});
   const [alerts, setAlerts] = useState([]);
   const [intelligence, setIntelligence] = useState([]);
 
@@ -48,7 +51,7 @@ export const LabourProvider = ({ children }) => {
     setAttendance([]);
     setAllocations([]);
     setProductivity([]);
-    setCosts({});
+    setServerCosts({});
     setAlerts([]);
     setIntelligence([]);
   }, []);
@@ -71,7 +74,7 @@ export const LabourProvider = ({ children }) => {
         setAttendance(Array.isArray(d.attendance) ? d.attendance : []);
         setAllocations(Array.isArray(d.allocations) ? d.allocations : []);
         setProductivity(Array.isArray(d.productivity) ? d.productivity : []);
-        setCosts(d.costs || {});
+        setServerCosts(d.costs || {});
         setAlerts(Array.isArray(d.alerts) ? d.alerts : []);
         setIntelligence(Array.isArray(d.intelligence) ? d.intelligence : []);
       }
@@ -206,6 +209,14 @@ export const LabourProvider = ({ children }) => {
     }
   };
 
+  const costs = useMemo(() => {
+    const computed = computeLabourCosts({ workers, attendance, projects });
+    return {
+      ...serverCosts,
+      ...computed,
+    };
+  }, [workers, attendance, projects, serverCosts]);
+
   const markAttendance = async (data) => {
     try {
       const res = await apiClient.post('/labour/attendance', data);
@@ -218,6 +229,9 @@ export const LabourProvider = ({ children }) => {
           if (idx >= 0) return prev.map((a, i) => (i === idx ? entry : a));
           return [entry, ...prev];
         });
+        if (res.data.costs) {
+          setServerCosts(res.data.costs);
+        }
         return { success: true, entry };
       }
       return { success: false, error: res?.error || 'Failed to mark attendance.' };

@@ -140,7 +140,7 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
       <Card className="bg-slate-900 border-slate-800 p-5 space-y-4">
         <h3 className="font-bold text-slate-200 text-sm uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
           <Users className="w-4 h-4 text-blue-400" />
-          2. Workforce & Attendance Summary (useLabour Integration)
+          2. Workforce &amp; Attendance Summary
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 font-mono">
@@ -148,6 +148,7 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
             <label className="block text-slate-300 font-semibold mb-1 font-sans">Present Workforce *</label>
             <Input
               type="number"
+              min="0"
               value={workforcePresent}
               onChange={(e) => setWorkforcePresent(e.target.value)}
             />
@@ -157,6 +158,7 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
             <label className="block text-slate-300 font-semibold mb-1 font-sans">Required Workforce *</label>
             <Input
               type="number"
+              min="0"
               value={workforceRequired}
               onChange={(e) => setWorkforceRequired(e.target.value)}
             />
@@ -251,6 +253,8 @@ export const DailyReportForm = ({ initialReport = null, onSuccess }) => {
               <label className="block text-slate-300 font-semibold mb-1">Overall Project Completion (%)</label>
               <Input
                 type="number"
+                min="0"
+                max="100"
                 value={overallProgress}
                 onChange={(e) => setOverallProgress(e.target.value)}
               />

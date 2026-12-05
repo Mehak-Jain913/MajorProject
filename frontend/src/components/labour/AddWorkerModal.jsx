@@ -78,8 +78,11 @@ export const AddWorkerModal = ({ isOpen, onClose, editingWorker = null }) => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = 'Worker Name is required';
     if (!formData.trade) newErrors.trade = 'Trade category is required';
-    if (!formData.dailyRate || parseFloat(formData.dailyRate) <= 0) {
-      newErrors.dailyRate = 'Daily Rate must be a valid positive amount';
+    if (formData.dailyRate === '' || Number.isNaN(Number(formData.dailyRate)) || Number(formData.dailyRate) <= 0) {
+      newErrors.dailyRate = 'Daily wage must be greater than 0';
+    }
+    if (formData.overtimeRate !== '' && (Number.isNaN(Number(formData.overtimeRate)) || Number(formData.overtimeRate) < 0)) {
+      newErrors.overtimeRate = 'Overtime rate cannot be negative';
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -233,6 +236,8 @@ export const AddWorkerModal = ({ isOpen, onClose, editingWorker = null }) => {
             label="Daily Wage Rate (₹/day)"
             name="dailyRate"
             type="number"
+            min="1"
+            step="any"
             placeholder="e.g. 900"
             value={formData.dailyRate}
             onChange={handleChange}
@@ -245,9 +250,12 @@ export const AddWorkerModal = ({ isOpen, onClose, editingWorker = null }) => {
             label="Overtime Rate (₹/hr)"
             name="overtimeRate"
             type="number"
+            min="0"
+            step="any"
             placeholder="e.g. 150"
             value={formData.overtimeRate}
             onChange={handleChange}
+            error={errors.overtimeRate}
             leftIcon={DollarSign}
           />
 

@@ -81,8 +81,8 @@ export const DeliveryTable = ({ deliveries = [] }) => {
       key: 'deliveryNumber',
       render: (val, row) => (
         <div>
-          <span className="font-bold font-mono text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-amber-400 font-mono">PO: {row.poNumber}</span>
+          <span className="font-bold font-mono text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-amber-700 font-mono">PO: {row.poNumber}</span>
         </div>
       ),
     },
@@ -91,8 +91,8 @@ export const DeliveryTable = ({ deliveries = [] }) => {
       key: 'supplierName',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[11px] text-slate-300 font-medium">{row.materialName}</span>
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-600 font-medium">{row.materialName}</span>
         </div>
       ),
     },
@@ -104,13 +104,13 @@ export const DeliveryTable = ({ deliveries = [] }) => {
         return (
           <div className="space-y-1 min-w-[160px]">
             <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="font-bold text-white">
+              <span className="font-bold text-slate-900">
                 {val} / {row.orderedQuantity} {row.unit}
               </span>
-              <span className="text-amber-400 font-bold">{pct}% Received</span>
+              <span className="text-amber-700 font-bold">{pct}% Received</span>
             </div>
-            <ProgressBar progress={pct} color={pct === 100 ? 'bg-emerald-500' : 'bg-amber-500'} size="xs" />
-            <span className="text-[10px] text-slate-400 font-mono block">
+            <ProgressBar value={pct} variant={pct === 100 ? 'emerald' : 'amber'} size="sm" />
+            <span className="text-[11px] text-slate-500 font-mono block">
               {row.remainingQuantity > 0 ? `${row.remainingQuantity} ${row.unit} Remaining` : 'Fully Fulfilled'}
             </span>
           </div>
@@ -122,8 +122,8 @@ export const DeliveryTable = ({ deliveries = [] }) => {
       key: 'expectedDate',
       render: (val, row) => (
         <div className="space-y-1">
-          <div className="flex items-center gap-1 font-mono text-xs text-slate-300">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+          <div className="flex items-center gap-1 font-mono text-xs text-slate-700">
+            <Calendar className="w-3.5 h-3.5 text-slate-500" />
             <span>Exp: {val}</span>
           </div>
           {getDelayBadge(row)}
@@ -135,8 +135,8 @@ export const DeliveryTable = ({ deliveries = [] }) => {
       key: 'vehicleNumber',
       render: (val, row) => (
         <div>
-          <span className="font-mono text-xs text-slate-200 block">{val || 'Unassigned'}</span>
-          <span className="text-[10px] text-slate-400">{row.driverName || 'No driver assigned'}</span>
+          <span className="font-mono text-xs text-slate-900 block">{val || 'Unassigned'}</span>
+          <span className="text-[11px] text-slate-500">{row.driverName || 'No driver assigned'}</span>
         </div>
       ),
     },
@@ -202,7 +202,7 @@ export const DeliveryTable = ({ deliveries = [] }) => {
         >
           <form onSubmit={handleSaveDelivery} className="space-y-4 text-xs">
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Delivery Status</label>
+              <label className="block text-slate-700 font-semibold mb-1">Delivery Status</label>
               <Select
                 value={editStatus}
                 onChange={(e) => setEditStatus(e.target.value)}
@@ -211,22 +211,23 @@ export const DeliveryTable = ({ deliveries = [] }) => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">
+              <label className="block text-slate-700 font-semibold mb-1">
                 Delivered Quantity ({editingDelivery.unit})
               </label>
               <Input
                 type="number"
+                min="0"
                 step="any"
                 value={editDeliveredQty}
                 onChange={(e) => setEditDeliveredQty(e.target.value)}
               />
-              <span className="text-[10px] text-slate-400 mt-1 block">
+              <span className="text-[11px] text-slate-500 mt-1 block">
                 Ordered Quantity: {editingDelivery.orderedQuantity} {editingDelivery.unit}
               </span>
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Vehicle / Truck Number</label>
+              <label className="block text-slate-700 font-semibold mb-1">Vehicle / Truck Number</label>
               <Input
                 value={editVehicle}
                 onChange={(e) => setEditVehicle(e.target.value)}
@@ -235,7 +236,7 @@ export const DeliveryTable = ({ deliveries = [] }) => {
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Driver Name & Contact</label>
+              <label className="block text-slate-700 font-semibold mb-1">Driver Name &amp; Contact</label>
               <Input
                 value={editDriver}
                 onChange={(e) => setEditDriver(e.target.value)}
@@ -243,11 +244,11 @@ export const DeliveryTable = ({ deliveries = [] }) => {
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-              <Button variant="ghost" type="button" onClick={() => setEditingDelivery(null)}>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <Button variant="outline" type="button" onClick={() => setEditingDelivery(null)}>
                 Cancel
               </Button>
-              <Button variant="amber" type="submit">
+              <Button variant="primary" type="submit">
                 Save Delivery Changes
               </Button>
             </div>

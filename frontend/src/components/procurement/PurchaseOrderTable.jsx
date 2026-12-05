@@ -60,7 +60,7 @@ export const PurchaseOrderTable = ({ orders = [], onSelectOrder }) => {
       key: 'supplierName',
       render: (val) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
         </div>
       ),
     },
@@ -68,8 +68,8 @@ export const PurchaseOrderTable = ({ orders = [], onSelectOrder }) => {
       title: 'Project',
       key: 'projectName',
       render: (val) => (
-        <div className="flex items-center gap-1 text-xs text-slate-300">
-          <Building2 className="w-3 h-3 text-slate-400" />
+        <div className="flex items-center gap-1 text-xs text-slate-700">
+          <Building2 className="w-3 h-3 text-slate-500" />
           <span>{val}</span>
         </div>
       ),
@@ -82,8 +82,8 @@ export const PurchaseOrderTable = ({ orders = [], onSelectOrder }) => {
         if (!item) return <span className="text-slate-500">—</span>;
         return (
           <div>
-            <span className="font-semibold text-white text-xs block">{item.materialName}</span>
-            <span className="font-mono text-xs text-amber-400 font-bold">
+            <span className="font-semibold text-slate-900 text-xs block">{item.materialName}</span>
+            <span className="font-mono text-xs text-amber-700 font-bold">
               {item.quantity.toLocaleString('en-IN')} {item.unit}
             </span>
           </div>
@@ -94,8 +94,8 @@ export const PurchaseOrderTable = ({ orders = [], onSelectOrder }) => {
       title: 'Expected Date',
       key: 'expectedDeliveryDate',
       render: (val) => (
-        <div className="flex items-center gap-1 font-mono text-xs text-slate-300">
-          <Calendar className="w-3 h-3 text-slate-400" />
+        <div className="flex items-center gap-1 font-mono text-xs text-slate-700">
+          <Calendar className="w-3 h-3 text-slate-500" />
           <span>{val}</span>
         </div>
       ),
@@ -106,8 +106,8 @@ export const PurchaseOrderTable = ({ orders = [], onSelectOrder }) => {
       align: 'right',
       render: (val) => (
         <div className="text-right">
-          <span className="font-mono font-bold text-white text-xs block">{formatINR(val)}</span>
-          <span className="text-[10px] text-slate-400 font-mono">Incl. 18% GST</span>
+          <span className="font-mono font-bold text-slate-900 text-xs block">{formatINR(val)}</span>
+          <span className="text-[10px] text-slate-500 font-mono">Incl. GST</span>
         </div>
       ),
     },

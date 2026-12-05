@@ -29,8 +29,8 @@ export const GRNPage = () => {
       key: 'grnNumber',
       render: (val, row) => (
         <div>
-          <span className="font-bold font-mono text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400 font-mono">{row.receivedDate} • By {row.receivedBy}</span>
+          <span className="font-bold font-mono text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500 font-mono">{row.receivedDate} • By {row.receivedBy}</span>
         </div>
       ),
     },
@@ -39,8 +39,8 @@ export const GRNPage = () => {
       key: 'poNumber',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-amber-400 font-mono text-xs block">PO: {val}</span>
-          <span className="text-[10px] text-slate-400 font-mono">Del: {row.deliveryId || 'DEL-301'}</span>
+          <span className="font-bold text-amber-700 font-mono text-xs block">PO: {val}</span>
+          <span className="text-[11px] text-slate-500 font-mono">Del: {row.deliveryId || 'Direct'}</span>
         </div>
       ),
     },
@@ -49,8 +49,8 @@ export const GRNPage = () => {
       key: 'supplierName',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[11px] text-slate-300 font-medium">{row.projectName}</span>
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-600 font-medium">{row.projectName}</span>
         </div>
       ),
     },
@@ -62,12 +62,12 @@ export const GRNPage = () => {
         if (!item) return <span className="text-slate-500">—</span>;
         return (
           <div>
-            <span className="font-bold text-white text-xs block">{item.materialName}</span>
-            <span className="font-mono text-xs text-emerald-400 font-bold">
+            <span className="font-bold text-slate-900 text-xs block">{item.materialName}</span>
+            <span className="font-mono text-xs text-emerald-700 font-bold">
               Accepted: {item.acceptedQuantity} {item.unit}
             </span>
             {item.rejectedQuantity > 0 && (
-              <span className="text-[10px] text-rose-400 font-mono block">
+              <span className="text-[11px] text-red-600 font-mono block">
                 Rejected: {item.rejectedQuantity} {item.unit}
               </span>
             )}
@@ -108,7 +108,7 @@ export const GRNPage = () => {
               <span>Post to Inventory</span>
             </Button>
           ) : (
-            <span className="text-[11px] text-emerald-400 font-mono font-semibold flex items-center gap-1">
+            <span className="text-[11px] text-emerald-700 font-mono font-semibold flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>In Stock</span>
             </span>
@@ -121,18 +121,18 @@ export const GRNPage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <FileCheck2 className="w-6 h-6 text-amber-400" />
-            Goods Received Notes (GRN) & Inventory Stock-IN
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <FileCheck2 className="w-6 h-6 text-amber-600" />
+            Goods Received Notes (GRN) &amp; Inventory Stock-IN
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
             Physical site material inspection, accepted vs rejected quantity audit, and automated inventory Stock IN.
           </p>
         </div>
 
-        <Button variant="amber" onClick={() => setIsGRNModalOpen(true)} className="gap-2 shrink-0">
+        <Button variant="secondary" onClick={() => setIsGRNModalOpen(true)} className="gap-2 shrink-0">
           <Plus className="w-4 h-4" />
           <span>Create GRN</span>
         </Button>

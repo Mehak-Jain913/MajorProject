@@ -244,6 +244,7 @@ export const StockIssueModal = ({ isOpen, onClose, defaultMaterialId }) => {
             label={`Issue Quantity (${selectedMaterial?.unit || 'units'})`}
             name="quantity"
             type="number"
+            min="0.01"
             step="0.01"
             placeholder="e.g. 120"
             value={formData.quantity}

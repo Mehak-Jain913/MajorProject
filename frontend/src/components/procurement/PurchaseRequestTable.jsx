@@ -45,8 +45,8 @@ export const PurchaseRequestTable = ({ requests = [], onCreatePO }) => {
       key: 'prNumber',
       render: (val, row) => (
         <div>
-          <span className="font-bold font-mono text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400 font-mono">{row.createdDate}</span>
+          <span className="font-bold font-mono text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500 font-mono">{row.createdDate}</span>
         </div>
       ),
     },
@@ -55,8 +55,8 @@ export const PurchaseRequestTable = ({ requests = [], onCreatePO }) => {
       key: 'projectName',
       render: (val, row) => (
         <div>
-          <span className="font-semibold text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400">
+          <span className="font-semibold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500">
             {row.blockName ? `${row.blockName} • ${row.levelName || ''}` : 'General Site'}
           </span>
         </div>
@@ -67,8 +67,8 @@ export const PurchaseRequestTable = ({ requests = [], onCreatePO }) => {
       key: 'materialName',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-amber-400 text-xs block">{val}</span>
-          <span className="font-mono text-xs text-white font-bold">
+          <span className="font-bold text-amber-700 text-xs block">{val}</span>
+          <span className="font-mono text-xs text-slate-900 font-bold">
             {row.requestedQuantity.toLocaleString('en-IN')} {row.unit}
           </span>
         </div>
@@ -77,14 +77,14 @@ export const PurchaseRequestTable = ({ requests = [], onCreatePO }) => {
     {
       title: 'Requested By',
       key: 'requestedBy',
-      render: (val) => <span className="text-xs text-slate-300 font-medium">{val}</span>,
+      render: (val) => <span className="text-xs text-slate-700 font-medium">{val}</span>,
     },
     {
       title: 'Required By',
       key: 'requiredBy',
       render: (val) => (
-        <div className="flex items-center gap-1 font-mono text-xs text-slate-300">
-          <Calendar className="w-3 h-3 text-slate-400" />
+        <div className="flex items-center gap-1 font-mono text-xs text-slate-700">
+          <Calendar className="w-3 h-3 text-slate-500" />
           <span>{val}</span>
         </div>
       ),

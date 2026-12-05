@@ -8,7 +8,12 @@ import { PROJECT_TYPES } from '../../mock/projectData';
 import { useToast } from '../../hooks/useToast';
 import { useAuth } from '../../hooks/useAuth';
 import { useLabour } from '../../hooks/useLabour';
-import { Building2, Calendar, DollarSign, User, MapPin, Briefcase } from 'lucide-react';
+import {
+  getTodayLocalISO,
+  addDaysToISODate,
+  calculateDurationDays,
+} from '../../utils/dateUtils';
+import { Building2, Calendar, DollarSign, User, MapPin, Briefcase, Clock } from 'lucide-react';
 
 export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
   const { addToast } = useToast();
@@ -34,10 +39,17 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isOpen && user?.name && !formData.manager) {
+    if (isOpen && user?.name) {
       setFormData((prev) => ({ ...prev, manager: user.name }));
     }
-  }, [isOpen, user?.name, formData.manager]);
+  }, [isOpen, user?.name]);
+
+  const today = getTodayLocalISO();
+  const minEndDate =
+    formData.startDate && formData.startDate >= today
+      ? addDaysToISODate(formData.startDate, 1)
+      : addDaysToISODate(today, 1);
+  const durationDays = calculateDurationDays(formData.startDate, formData.expectedCompletion);
 
   const validate = () => {
     const newErrors = {};
@@ -52,21 +64,25 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
 
     if (!formData.startDate) {
       newErrors.startDate = 'Start Date is required';
+    } else if (formData.startDate < today) {
+      newErrors.startDate = 'Start date cannot be earlier than today';
     }
 
     if (!formData.expectedCompletion) {
       newErrors.expectedCompletion = 'Expected Completion Date is required';
+    } else if (formData.expectedCompletion < today) {
+      newErrors.expectedCompletion = 'Completion date cannot be earlier than today';
     } else if (
       formData.startDate &&
-      new Date(formData.expectedCompletion) <= new Date(formData.startDate)
+      formData.expectedCompletion <= formData.startDate
     ) {
       newErrors.expectedCompletion = 'Completion date must be after start date';
     }
 
-    if (!formData.budget) {
+    if (formData.budget === '' || formData.budget === null || formData.budget === undefined) {
       newErrors.budget = 'Project Budget is required';
-    } else if (isNaN(formData.budget) || parseFloat(formData.budget) <= 0) {
-      newErrors.budget = 'Budget must be a valid positive amount';
+    } else if (Number.isNaN(Number(formData.budget)) || Number(formData.budget) <= 0) {
+      newErrors.budget = 'Budget must be a positive amount (greater than 0)';
     }
 
     setErrors(newErrors);
@@ -97,11 +113,9 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
     e.preventDefault();
     if (!validate()) return;
 
+    const { manager: _ignoredManager, ...submitPayload } = formData;
     setIsSubmitting(true);
-    const res = await onSubmitProject({
-      ...formData,
-      manager: formData.manager.trim() || user?.name || '',
-    });
+    const res = await onSubmitProject(submitPayload);
     setIsSubmitting(false);
 
     if (res?.success) {
@@ -215,10 +229,11 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
           <Input
             label="Project Manager"
             name="manager"
-            placeholder={user?.name || 'Project Manager Name'}
-            value={formData.manager}
-            onChange={handleChange}
+            value={user?.name || formData.manager || ''}
+            readOnly
+            isDisabled
             leftIcon={User}
+            helperText="Automatically filled from your Project Manager profile"
           />
         </div>
 
@@ -227,6 +242,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
             label="Start Date"
             name="startDate"
             type="date"
+            min={today}
             value={formData.startDate}
             onChange={handleChange}
             error={errors.startDate}
@@ -238,6 +254,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
             label="Expected Completion"
             name="expectedCompletion"
             type="date"
+            min={minEndDate}
             value={formData.expectedCompletion}
             onChange={handleChange}
             error={errors.expectedCompletion}
@@ -249,6 +266,7 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
             label="Budget (in ₹ Lakhs)"
             name="budget"
             type="number"
+            min="0.01"
             step="0.1"
             placeholder="e.g. 50.0"
             value={formData.budget}
@@ -259,6 +277,18 @@ export const CreateProjectModal = ({ isOpen, onClose, onSubmitProject }) => {
             helperText="Enter budget in ₹ Lakhs"
           />
         </div>
+
+        {durationDays !== null && durationDays > 0 && (
+          <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              Calculated Site Duration:
+            </span>
+            <span className="font-bold text-slate-900">
+              {durationDays} {durationDays === 1 ? 'Day' : 'Days'}
+            </span>
+          </div>
+        )}
 
         {activeSupervisors.length > 0 && (
           <div>

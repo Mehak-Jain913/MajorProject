@@ -4,6 +4,12 @@ import { Supervisor } from '../models/SupervisorModel.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
+import {
+  getTodayLocalISO,
+  isValidISODate,
+  calculateDurationDays,
+  parseFiniteNumber,
+} from '../utils/validation.js';
 
 export const getSites = asyncHandler(async (req, res) => {
   const sites = await Site.find({ managerId: req.user.id }).sort({ createdAt: -1 });
@@ -43,6 +49,46 @@ export const createSite = asyncHandler(async (req, res) => {
   const id = generateUniqueId('SIT');
   const code = String(data.code || `SITE-${String(count + 1).padStart(3, '0')}`).trim();
 
+  const today = getTodayLocalISO();
+  const startDate = String(data.startDate || '').trim();
+  const targetDate = String(data.targetDate || '').trim();
+
+  if (startDate) {
+    if (!isValidISODate(startDate) || startDate < today) {
+      return res.status(400).json({
+        success: false,
+        error: 'Site start date cannot be earlier than today.',
+      });
+    }
+  }
+  if (targetDate) {
+    if (!isValidISODate(targetDate) || targetDate < today) {
+      return res.status(400).json({
+        success: false,
+        error: 'Site target completion date cannot be in the past.',
+      });
+    }
+    if (startDate && targetDate <= startDate) {
+      return res.status(400).json({
+        success: false,
+        error: 'Site target date must be later than the start date.',
+      });
+    }
+  }
+
+  const areaVal = data.areaSqFt !== undefined && data.areaSqFt !== '' ? parseFiniteNumber(data.areaSqFt) : 0;
+  if (Number.isNaN(areaVal) || areaVal < 0) {
+    return res.status(400).json({ success: false, error: 'Site area cannot be negative.' });
+  }
+
+  const progressVal = data.progress !== undefined && data.progress !== '' ? parseFiniteNumber(data.progress) : 0;
+  if (Number.isNaN(progressVal) || progressVal < 0 || progressVal > 100) {
+    return res.status(400).json({ success: false, error: 'Progress must be between 0 and 100.' });
+  }
+
+  const durationDays =
+    startDate && targetDate ? Math.max(0, calculateDurationDays(startDate, targetDate) || 0) : 0;
+
   const site = await Site.create({
     id,
     managerId,
@@ -55,10 +101,11 @@ export const createSite = asyncHandler(async (req, res) => {
     supervisorId: data.supervisorId || '',
     supervisorName,
     status: data.status || 'Active',
-    areaSqFt: parseFloat(data.areaSqFt) || 0,
-    progress: parseFloat(data.progress) || 0,
-    startDate: data.startDate || '',
-    targetDate: data.targetDate || '',
+    areaSqFt: areaVal,
+    progress: progressVal,
+    startDate,
+    targetDate,
+    durationDays,
     description: data.description || '',
   });
 
@@ -113,6 +160,43 @@ export const updateSite = asyncHandler(async (req, res) => {
     } else {
       updates.supervisorName = '';
     }
+  }
+
+  const today = getTodayLocalISO();
+  const nextStart = updates.startDate !== undefined ? String(updates.startDate).trim() : existing.startDate;
+  const nextTarget = updates.targetDate !== undefined ? String(updates.targetDate).trim() : existing.targetDate;
+
+  if (updates.startDate !== undefined && nextStart && nextStart !== existing.startDate) {
+    if (!isValidISODate(nextStart) || nextStart < today) {
+      return res.status(400).json({ success: false, error: 'Updated site start date cannot be in the past.' });
+    }
+  }
+  if (updates.targetDate !== undefined && nextTarget && nextTarget !== existing.targetDate) {
+    if (!isValidISODate(nextTarget) || nextTarget < today) {
+      return res.status(400).json({ success: false, error: 'Updated site target date cannot be in the past.' });
+    }
+  }
+  if (nextStart && nextTarget) {
+    const duration = calculateDurationDays(nextStart, nextTarget);
+    if (duration === null || duration <= 0) {
+      return res.status(400).json({ success: false, error: 'Site target date must be later than the start date.' });
+    }
+    updates.durationDays = duration;
+  }
+
+  if (updates.areaSqFt !== undefined) {
+    const aVal = updates.areaSqFt === '' ? 0 : parseFiniteNumber(updates.areaSqFt);
+    if (Number.isNaN(aVal) || aVal < 0) {
+      return res.status(400).json({ success: false, error: 'Site area cannot be negative.' });
+    }
+    updates.areaSqFt = aVal;
+  }
+  if (updates.progress !== undefined) {
+    const pVal = updates.progress === '' ? 0 : parseFiniteNumber(updates.progress);
+    if (Number.isNaN(pVal) || pVal < 0 || pVal > 100) {
+      return res.status(400).json({ success: false, error: 'Progress must be between 0 and 100.' });
+    }
+    updates.progress = pVal;
   }
 
   const site = await Site.findOneAndUpdate(

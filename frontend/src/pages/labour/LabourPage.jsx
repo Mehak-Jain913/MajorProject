@@ -11,6 +11,7 @@ import { MarkAttendanceModal } from '../../components/labour/MarkAttendanceModal
 import { AllocationModal } from '../../components/labour/AllocationModal';
 import { useLabour } from '../../hooks/useLabour';
 import { useProjects } from '../../hooks/useProjects';
+import { formatCurrency } from '../../utils/formatters';
 import {
   Users,
   UserCheck,
@@ -32,7 +33,7 @@ export const labourTabs = [
 ];
 
 export const LabourPage = () => {
-  const { workers, supervisors, contractors, attendance, allocations, alerts } = useLabour();
+  const { workers, supervisors, contractors, attendance, allocations, alerts, costs } = useLabour();
   const { projects } = useProjects();
 
   const [isAddWorkerOpen, setIsAddWorkerOpen] = useState(false);
@@ -56,26 +57,9 @@ export const LabourPage = () => {
   const shortageCount = Math.max(0, requiredCount - totalWorkforce);
   const reserveCount = Math.max(0, totalWorkforce - allocatedCount);
 
-  const dailyPayroll = workers
-    .filter((w) => w.status === 'Active')
-    .reduce((sum, w) => sum + (parseFloat(w.dailyRate) || 0), 0);
-  const dailyPayrollLakhs = Math.round((dailyPayroll / 100000) * 100) / 100;
-
-  // Compute trade cost breakdown dynamically from workers
-  const colors = ['bg-amber-500', 'bg-slate-800', 'bg-emerald-500', 'bg-blue-500', 'bg-rose-500'];
-  const tradePayrollMap = new Map();
-  workers.forEach((w) => {
-    const t = w.trade || 'General';
-    const monthly = (parseFloat(w.dailyRate) || 0) * 26;
-    tradePayrollMap.set(t, (tradePayrollMap.get(t) || 0) + monthly);
-  });
-  const totalMonthlyPayroll = Array.from(tradePayrollMap.values()).reduce((s, v) => s + v, 0);
-  const tradeCostBreakdown = Array.from(tradePayrollMap.entries()).map(([trade, val], idx) => ({
-    trade,
-    amountLakhs: Math.round((val / 100000) * 100) / 100,
-    percentage: totalMonthlyPayroll > 0 ? Math.round((val / totalMonthlyPayroll) * 100) : 0,
-    color: colors[idx % colors.length],
-  }));
+  const todayLabourCost = costs?.todayCost || 0;
+  const thisMonthCost = costs?.thisMonthCost || 0;
+  const tradeCostBreakdown = costs?.tradeBreakdown || [];
 
   return (
     <div className="space-y-6">
@@ -184,11 +168,11 @@ export const LabourPage = () => {
         </div>
 
         <div className="bg-white rounded-xl p-3 border border-slate-200/90 shadow-2xs">
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-            Daily Wage Est.
+          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
+            Today&apos;s Cost
           </span>
-          <div className="text-xl font-extrabold text-slate-900 mt-0.5">₹{dailyPayrollLakhs} L</div>
-          <span className="text-[10px] text-slate-500 block">Active Crew Rate</span>
+          <div className="text-xl font-extrabold text-slate-900 mt-0.5">{formatCurrency(todayLabourCost)}</div>
+          <span className="text-[10px] text-slate-500 block">Attendance Based</span>
         </div>
       </div>
 
@@ -239,21 +223,21 @@ export const LabourPage = () => {
           header={
             <div className="flex items-center gap-2">
               <PieChart className="w-5 h-5 text-slate-800" />
-              <h3 className="text-base font-bold text-slate-900">Estimated Monthly Labour Cost</h3>
+              <h3 className="text-base font-bold text-slate-900">Monthly Attendance Labour Cost</h3>
             </div>
           }
-          subtitle="Projected 26-day payroll breakdown by skill trade."
+          subtitle="Actual accrued wages based on worker daily rate × payable attendance."
         >
           {tradeCostBreakdown.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-400">
-              Register workers with daily wage rates to view monthly cost estimates.
+            <p className="py-6 text-center text-xs text-slate-500">
+              Mark worker attendance to calculate accrued monthly labour costs by trade.
             </p>
           ) : (
             <div className="space-y-3">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-bold text-slate-700">Estimated Monthly Payroll:</span>
+                <span className="font-bold text-slate-700">This Month Accrued Cost:</span>
                 <span className="text-base font-extrabold text-slate-900">
-                  ₹{Math.round((totalMonthlyPayroll / 100000) * 100) / 100} Lakhs
+                  {formatCurrency(thisMonthCost)}
                 </span>
               </div>
 
@@ -263,7 +247,7 @@ export const LabourPage = () => {
                     key={idx}
                     className={`${item.color} h-full`}
                     style={{ width: `${item.percentage}%` }}
-                    title={`${item.trade}: ₹${item.amountLakhs}L (${item.percentage}%)`}
+                    title={`${item.trade}: ${formatCurrency(item.amount)} (${item.percentage}%)`}
                   />
                 ))}
               </div>
@@ -273,7 +257,7 @@ export const LabourPage = () => {
                   <div key={idx} className="flex items-center gap-1.5">
                     <span className={`w-2.5 h-2.5 rounded-full ${item.color} shrink-0`} />
                     <span className="text-slate-600 truncate">{item.trade}:</span>
-                    <strong className="text-slate-900 font-bold">₹{item.amountLakhs}L</strong>
+                    <strong className="text-slate-900 font-bold">{formatCurrency(item.amount)}</strong>
                   </div>
                 ))}
               </div>

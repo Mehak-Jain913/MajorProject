@@ -11,20 +11,24 @@ import { Site } from '../models/SiteModel.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
+import { computeLabourCosts, getPayableAttendanceFactor } from '../utils/labourCostCalculator.js';
+import { getTodayLocalISO, isValidISODate, parseFiniteNumber } from '../utils/validation.js';
 
 export const getLabourBootstrap = asyncHandler(async (req, res) => {
   const managerId = req.user.id;
-  const [workers, contractors, attendance, allocations, productivity, costsDoc, alertsDoc, intelDoc] =
+  const [workers, contractors, attendance, allocations, productivity, projects, alertsDoc, intelDoc] =
     await Promise.all([
       Worker.find({ managerId }).sort({ createdAt: -1 }),
       Contractor.find({ managerId }).sort({ createdAt: -1 }),
       Attendance.find({ managerId }).sort({ date: -1 }),
       Allocation.find({ managerId }).sort({ createdAt: -1 }),
       Productivity.find({ managerId }),
-      LabourMeta.findOne({ managerId, key: 'costs' }),
+      Project.find({ managerId }),
       LabourMeta.findOne({ managerId, key: 'alerts' }),
       LabourMeta.findOne({ managerId, key: 'intelligence' }),
     ]);
+
+  const costs = computeLabourCosts({ workers, attendance, projects });
 
   res.json({
     success: true,
@@ -34,11 +38,31 @@ export const getLabourBootstrap = asyncHandler(async (req, res) => {
       attendance,
       allocations,
       productivity,
-      costs: costsDoc?.data || {},
+      costs,
       alerts: alertsDoc?.data || [],
       intelligence: intelDoc?.data || [],
     },
   });
+});
+
+export const getLabourCosts = asyncHandler(async (req, res) => {
+  const managerId = req.user.id;
+  const { projectId = 'ALL', siteId = 'ALL', startDate = '', endDate = '' } = req.query || {};
+
+  const [workers, attendance, projects] = await Promise.all([
+    Worker.find({ managerId }),
+    Attendance.find({ managerId }).sort({ date: -1 }),
+    Project.find({ managerId }),
+  ]);
+
+  const costs = computeLabourCosts({
+    workers,
+    attendance,
+    projects,
+    filters: { projectId, siteId, startDate, endDate },
+  });
+
+  res.json({ success: true, data: costs });
 });
 
 export const createContractor = asyncHandler(async (req, res) => {
@@ -92,6 +116,18 @@ export const createWorker = asyncHandler(async (req, res) => {
     }
   }
 
+  const dailyRateVal = data.dailyRate !== undefined && data.dailyRate !== '' ? parseFiniteNumber(data.dailyRate) : 850;
+  if (Number.isNaN(dailyRateVal) || dailyRateVal <= 0) {
+    return res.status(400).json({ success: false, error: 'Daily wage rate must be greater than 0.' });
+  }
+  const otRateVal =
+    data.overtimeRate !== undefined && data.overtimeRate !== ''
+      ? parseFiniteNumber(data.overtimeRate)
+      : Math.round(dailyRateVal / 6);
+  if (Number.isNaN(otRateVal) || otRateVal < 0) {
+    return res.status(400).json({ success: false, error: 'Overtime rate cannot be negative.' });
+  }
+
   const count = await Worker.countDocuments({ managerId });
   const id = generateUniqueId('WRK');
   const employeeCode = String(data.employeeCode || `WRK-${1000 + count + 1}`).trim();
@@ -111,9 +147,9 @@ export const createWorker = asyncHandler(async (req, res) => {
     siteId: siteObj?.id || '',
     siteName: siteObj?.name || '',
     status: data.status || 'Active',
-    joiningDate: data.joiningDate || new Date().toISOString().split('T')[0],
-    dailyRate: parseFloat(data.dailyRate) || 850,
-    overtimeRate: parseFloat(data.overtimeRate) || 140,
+    joiningDate: data.joiningDate || getTodayLocalISO(),
+    dailyRate: dailyRateVal,
+    overtimeRate: otRateVal,
     emergencyContact: String(data.emergencyContact || '').trim(),
   });
 
@@ -180,6 +216,22 @@ export const updateWorker = asyncHandler(async (req, res) => {
     }
   }
 
+  if (updates.dailyRate !== undefined) {
+    const r = parseFiniteNumber(updates.dailyRate);
+    if (Number.isNaN(r) || r <= 0) {
+      return res.status(400).json({ success: false, error: 'Daily wage rate must be greater than 0.' });
+    }
+    updates.dailyRate = r;
+  }
+
+  if (updates.overtimeRate !== undefined) {
+    const ot = updates.overtimeRate === '' ? 0 : parseFiniteNumber(updates.overtimeRate);
+    if (Number.isNaN(ot) || ot < 0) {
+      return res.status(400).json({ success: false, error: 'Overtime rate cannot be negative.' });
+    }
+    updates.overtimeRate = ot;
+  }
+
   const worker = await Worker.findOneAndUpdate(
     { id, managerId },
     { $set: updates },
@@ -222,10 +274,33 @@ export const markAttendance = asyncHandler(async (req, res) => {
     projectName = projectObj.name;
   }
 
-  const date = data.date || new Date().toISOString().split('T')[0];
-  const workingHours = data.status === 'Present' ? parseFloat(data.workingHours || 8.0) : 0;
-  const overtime = data.status === 'Present' ? Math.max(0, workingHours - 8.0) : 0;
+  const date = String(data.date || getTodayLocalISO()).trim();
+  if (!isValidISODate(date)) {
+    return res.status(400).json({ success: false, error: 'A valid attendance date (YYYY-MM-DD) is required.' });
+  }
 
+  const status = data.status || 'Present';
+  const payableDays = getPayableAttendanceFactor(status);
+  let workingHours = 0;
+  let overtime = 0;
+
+  if (status === 'Present') {
+    const parsedHrs = data.workingHours !== undefined && data.workingHours !== '' ? parseFiniteNumber(data.workingHours) : 8.0;
+    if (Number.isNaN(parsedHrs) || parsedHrs <= 0 || parsedHrs > 24) {
+      return res.status(400).json({ success: false, error: 'Working hours for Present status must be between 0.5 and 24.' });
+    }
+    workingHours = parsedHrs;
+    overtime = Math.max(0, workingHours - 8.0);
+  } else if (status === 'Half Day') {
+    const parsedHrs = data.workingHours !== undefined && data.workingHours !== '' ? parseFiniteNumber(data.workingHours) : 4.0;
+    if (Number.isNaN(parsedHrs) || parsedHrs <= 0 || parsedHrs > 12) {
+      return res.status(400).json({ success: false, error: 'Working hours for Half Day must be between 0.5 and 12.' });
+    }
+    workingHours = parsedHrs;
+    overtime = 0;
+  }
+
+  const isWorkDay = status === 'Present' || status === 'Half Day';
   const entryPayload = {
     managerId,
     date,
@@ -234,13 +309,15 @@ export const markAttendance = asyncHandler(async (req, res) => {
     trade: workerObj.trade,
     projectId,
     projectName,
+    siteId: workerObj.siteId || '',
     blockName: data.blockName || 'Block A',
     levelName: data.levelName || 'Level 1',
-    status: data.status || 'Present',
-    checkIn: data.status === 'Present' ? data.checkIn || '08:00 AM' : '—',
-    checkOut: data.status === 'Present' ? data.checkOut || '05:00 PM' : '—',
+    status,
+    checkIn: isWorkDay ? data.checkIn || '08:00 AM' : '—',
+    checkOut: status === 'Present' ? data.checkOut || '05:00 PM' : status === 'Half Day' ? data.checkOut || '01:00 PM' : '—',
     workingHours: Math.round(workingHours * 10) / 10,
     overtime: Math.round(overtime * 10) / 10,
+    payableDays,
   };
 
   let entry = await Attendance.findOne({ managerId, workerId: workerObj.id, date });
@@ -254,7 +331,14 @@ export const markAttendance = asyncHandler(async (req, res) => {
     });
   }
 
-  res.status(201).json({ success: true, data: { entry } });
+  const [workersAll, attendanceAll, projectsAll] = await Promise.all([
+    Worker.find({ managerId }),
+    Attendance.find({ managerId }).sort({ date: -1 }),
+    Project.find({ managerId }),
+  ]);
+  const costs = computeLabourCosts({ workers: workersAll, attendance: attendanceAll, projects: projectsAll });
+
+  res.status(201).json({ success: true, data: { entry, costs } });
 });
 
 export const createAllocation = asyncHandler(async (req, res) => {

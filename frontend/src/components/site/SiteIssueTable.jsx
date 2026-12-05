@@ -70,9 +70,9 @@ export const SiteIssueTable = ({ issues = [] }) => {
       key: 'title',
       render: (val, row) => (
         <div>
-          <span className="font-bold font-mono text-amber-400 text-xs block">{row.issueCode}</span>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400 font-mono">{row.type} Issue</span>
+          <span className="font-bold font-mono text-amber-700 text-xs block">{row.issueCode}</span>
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500 font-mono">{row.type} Issue</span>
         </div>
       ),
     },
@@ -81,8 +81,8 @@ export const SiteIssueTable = ({ issues = [] }) => {
       key: 'projectName',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400">
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500">
             {row.blockName ? `${row.blockName} • ${row.levelName || ''}` : 'Site Wide'}
           </span>
         </div>
@@ -103,8 +103,8 @@ export const SiteIssueTable = ({ issues = [] }) => {
       key: 'assignedTo',
       render: (val, row) => (
         <div className="text-xs">
-          <span className="text-slate-300 font-semibold block">{val}</span>
-          <span className="text-[10px] text-slate-400 font-mono">Due: {row.dueDate}</span>
+          <span className="text-slate-800 font-semibold block">{val}</span>
+          <span className="text-[11px] text-slate-500 font-mono">Due: {row.dueDate}</span>
         </div>
       ),
     },
@@ -200,26 +200,26 @@ export const SiteIssueTable = ({ issues = [] }) => {
           title={`Resolve Site Issue ${resolvingIssue.issueCode}`}
         >
           <form onSubmit={handleConfirmResolve} className="space-y-4 text-xs">
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-              <span className="font-bold text-white block text-sm">{resolvingIssue.title}</span>
-              <p className="text-slate-400 text-xs">{resolvingIssue.description}</p>
+            <div className="p-3 bg-slate-100 rounded-xl border border-slate-200 space-y-1">
+              <span className="font-bold text-slate-900 block text-sm">{resolvingIssue.title}</span>
+              <p className="text-slate-600 text-xs">{resolvingIssue.description}</p>
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Resolution Summary / Action Taken *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Resolution Summary / Action Taken *</label>
               <Input
                 value={resolutionText}
                 onChange={(e) => setResolutionText(e.target.value)}
-                placeholder="e.g. Replacement shipment dispatched from Pithampur depot."
+                placeholder="e.g. Replacement shipment dispatched."
                 required
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-              <Button variant="ghost" type="button" onClick={() => setResolvingIssue(null)}>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <Button variant="outline" type="button" onClick={() => setResolvingIssue(null)}>
                 Cancel
               </Button>
-              <Button variant="emerald" type="submit">
+              <Button variant="success" type="submit">
                 Mark as Resolved
               </Button>
             </div>

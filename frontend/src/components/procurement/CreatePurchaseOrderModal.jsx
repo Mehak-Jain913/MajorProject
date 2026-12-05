@@ -137,14 +137,14 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
     <Modal isOpen={isOpen} onClose={onClose} title="Issue Purchase Order (PO)" maxWidth="2xl">
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         {errors.form && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-lg text-rose-300">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 font-medium">
             {errors.form}
           </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">
+            <label className="block text-slate-700 font-semibold mb-1">
               Link Purchase Request (PR)
             </label>
             <Select
@@ -161,7 +161,7 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Select Supplier *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Select Supplier *</label>
             <Select
               value={supplierId}
               onChange={(e) => setSupplierId(e.target.value)}
@@ -170,40 +170,42 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
                 label: `${s.name} [${s.category}] — Rating: ${s.rating}★`,
               }))}
             />
-            {errors.supplierId && <span className="text-rose-400 text-[10px]">{errors.supplierId}</span>}
+            {errors.supplierId && <span className="text-red-600 text-[11px] font-medium">{errors.supplierId}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Project *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Project *</label>
             <Select
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
               options={projects.map((p) => ({ value: p.id, label: p.name }))}
             />
+            {errors.projectId && <span className="text-red-600 text-[11px] font-medium">{errors.projectId}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Expected Delivery Date *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Expected Delivery Date *</label>
             <Input
               type="date"
+              min={new Date().toISOString().split('T')[0]}
               value={expectedDeliveryDate}
               onChange={(e) => setExpectedDeliveryDate(e.target.value)}
             />
             {errors.expectedDeliveryDate && (
-              <span className="text-rose-400 text-[10px]">{errors.expectedDeliveryDate}</span>
+              <span className="text-red-600 text-[11px] font-medium">{errors.expectedDeliveryDate}</span>
             )}
           </div>
         </div>
 
         {/* Item Details */}
-        <div className="border-t border-slate-800 pt-3">
-          <h4 className="font-bold text-slate-200 text-xs mb-2 uppercase tracking-wide">
-            Order Line Item & Pricing
+        <div className="border-t border-slate-200 pt-3">
+          <h4 className="font-bold text-slate-800 text-xs mb-2 uppercase tracking-wide">
+            Order Line Item &amp; Pricing
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div className="sm:col-span-2">
-              <label className="block text-slate-300 font-semibold mb-1">Material Item *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Material Item *</label>
               <Select
                 value={materialId}
                 onChange={(e) => setMaterialId(e.target.value)}
@@ -212,49 +214,51 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
                   label: `${m.name} (${m.code})`,
                 }))}
               />
-              {errors.materialId && <span className="text-rose-400 text-[10px]">{errors.materialId}</span>}
+              {errors.materialId && <span className="text-red-600 text-[11px] font-medium">{errors.materialId}</span>}
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Quantity *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Quantity *</label>
               <Input
                 type="number"
+                min="0.01"
                 step="any"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 placeholder="e.g. 500"
               />
-              {errors.quantity && <span className="text-rose-400 text-[10px]">{errors.quantity}</span>}
+              {errors.quantity && <span className="text-red-600 text-[11px] font-medium">{errors.quantity}</span>}
             </div>
 
             <div>
-              <label className="block text-slate-300 font-semibold mb-1">Unit Price (₹) *</label>
+              <label className="block text-slate-700 font-semibold mb-1">Unit Price (₹) *</label>
               <Input
                 type="number"
+                min="0.01"
                 step="any"
                 value={unitPrice}
                 onChange={(e) => setUnitPrice(e.target.value)}
                 placeholder="e.g. 380"
               />
-              {errors.unitPrice && <span className="text-rose-400 text-[10px]">{errors.unitPrice}</span>}
+              {errors.unitPrice && <span className="text-red-600 text-[11px] font-medium">{errors.unitPrice}</span>}
             </div>
           </div>
         </div>
 
         {/* Automatic Tax & Total Calculator */}
-        <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between text-slate-300 text-xs">
+        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div className="flex items-center justify-between text-slate-700 text-xs">
             <span>Subtotal ({qtyNum} {unit} @ ₹{priceNum}/unit):</span>
-            <span className="font-mono font-semibold">{formatINR(subtotal)}</span>
+            <span className="font-mono font-semibold text-slate-900">{formatINR(subtotal)}</span>
           </div>
 
-          <div className="flex items-center justify-between text-slate-300 text-xs">
+          <div className="flex items-center justify-between text-slate-700 text-xs">
             <div className="flex items-center gap-2">
               <span>GST Tax Rate:</span>
               <select
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
-                className="bg-slate-900 border border-slate-700 text-amber-400 font-mono text-xs rounded px-1.5 py-0.5"
+                className="bg-white border border-slate-300 text-slate-900 font-mono text-xs rounded px-1.5 py-0.5"
               >
                 <option value="18">18% GST (Standard)</option>
                 <option value="12">12% GST</option>
@@ -263,17 +267,17 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
                 <option value="0">0% GST Exempt</option>
               </select>
             </div>
-            <span className="font-mono text-slate-400">+{formatINR(taxAmount)}</span>
+            <span className="font-mono text-slate-700">+{formatINR(taxAmount)}</span>
           </div>
 
-          <div className="flex items-center justify-between text-sm font-bold text-amber-400 pt-2 border-t border-slate-800">
+          <div className="flex items-center justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-200">
             <span>Grand Total (INR):</span>
-            <span className="font-mono text-base font-extrabold">{formatINR(grandTotal)}</span>
+            <span className="font-mono text-base font-extrabold text-amber-700">{formatINR(grandTotal)}</span>
           </div>
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Delivery Address & Instructions</label>
+          <label className="block text-slate-700 font-semibold mb-1">Delivery Address &amp; Instructions</label>
           <Input
             value={deliveryAddress}
             onChange={(e) => setDeliveryAddress(e.target.value)}
@@ -282,7 +286,7 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Terms & Notes</label>
+          <label className="block text-slate-700 font-semibold mb-1">Terms &amp; Notes</label>
           <Input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -290,12 +294,12 @@ export const CreatePurchaseOrderModal = ({ isOpen, onClose, selectedPR = null })
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-          <Button variant="ghost" type="button" onClick={onClose}>
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+          <Button variant="outline" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="amber" type="submit">
-            Generate & Issue PO
+          <Button variant="primary" type="submit">
+            Generate &amp; Issue PO
           </Button>
         </div>
       </form>

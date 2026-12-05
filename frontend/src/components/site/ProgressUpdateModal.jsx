@@ -95,16 +95,17 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Project *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Project *</label>
             <Select
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
               options={projects.map((p) => ({ value: p.id, label: p.name }))}
             />
+            {errors.projectId && <span className="text-red-600 text-[11px] font-medium">{errors.projectId}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Associated Task *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Associated Task *</label>
             <Select
               value={taskId}
               onChange={(e) => setTaskId(e.target.value)}
@@ -113,54 +114,56 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Log Date</label>
+            <label className="block text-slate-700 font-semibold mb-1">Log Date</label>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Supervisor</label>
+            <label className="block text-slate-700 font-semibold mb-1">Supervisor</label>
             <Input value={supervisor} onChange={(e) => setSupervisor(e.target.value)} />
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 border-t border-slate-800 pt-3">
+        <div className="grid grid-cols-3 gap-3 border-t border-slate-200 pt-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Planned Qty *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Planned Qty *</label>
             <Input
               type="number"
+              min="0.01"
               step="any"
               value={plannedQuantity}
               onChange={(e) => setPlannedQuantity(e.target.value)}
             />
-            {errors.plannedQuantity && <span className="text-rose-400 text-[10px]">{errors.plannedQuantity}</span>}
+            {errors.plannedQuantity && <span className="text-red-600 text-[11px] font-medium">{errors.plannedQuantity}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Completed Qty *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Completed Qty *</label>
             <Input
               type="number"
+              min="0"
               step="any"
               value={completedQuantity}
               onChange={(e) => setCompletedQuantity(e.target.value)}
             />
-            {errors.completedQuantity && <span className="text-rose-400 text-[10px]">{errors.completedQuantity}</span>}
+            {errors.completedQuantity && <span className="text-red-600 text-[11px] font-medium">{errors.completedQuantity}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Unit</label>
+            <label className="block text-slate-700 font-semibold mb-1">Unit</label>
             <Input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="e.g. sq.ft., m" />
           </div>
         </div>
 
         {/* Calculated Progress Preview */}
-        <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 flex items-center justify-between font-mono">
-          <span className="text-slate-400 text-xs">Auto-Calculated Progress:</span>
-          <span className="text-amber-400 font-bold text-sm">{calculatedPct}% Completed</span>
+        <div className="p-3 bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-between font-mono">
+          <span className="text-slate-700 text-xs font-semibold">Auto-Calculated Progress:</span>
+          <span className="text-amber-700 font-bold text-sm">{calculatedPct}% Completed</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Task Status</label>
+            <label className="block text-slate-700 font-semibold mb-1">Task Status</label>
             <Select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
@@ -169,7 +172,7 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Field Remarks / Obstacles</label>
+            <label className="block text-slate-700 font-semibold mb-1">Field Remarks / Obstacles</label>
             <Input
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
@@ -178,11 +181,11 @@ export const ProgressUpdateModal = ({ isOpen, onClose, selectedRecord = null }) 
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-          <Button variant="ghost" type="button" onClick={onClose}>
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+          <Button variant="outline" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="amber" type="submit">
+          <Button variant="primary" type="submit">
             Save Progress Log
           </Button>
         </div>

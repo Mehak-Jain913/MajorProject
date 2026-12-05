@@ -11,6 +11,7 @@ import { Project } from '../models/ProjectModels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
+import { getTodayLocalISO, isValidISODate, parseFiniteNumber } from '../utils/validation.js';
 
 const computeStockStatus = (qty, minimumStock = 0, reorderLevel = 0) => {
   if (qty <= 0) return 'Out of Stock';
@@ -153,6 +154,15 @@ export const createPurchaseRequest = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, error: 'Material and Project are required.' });
   }
 
+  if (prData.requiredBy) {
+    if (!isValidISODate(prData.requiredBy) || prData.requiredBy < getTodayLocalISO()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Required by date cannot be in the past.',
+      });
+    }
+  }
+
   const [materialObj, projectObj] = await Promise.all([
     Material.findOne({ id: prData.materialId, managerId }),
     Project.findOne({ id: prData.projectId, managerId }),
@@ -255,13 +265,23 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
   const id = generateUniqueId('PO');
   const poNumber = `PO-${new Date().getFullYear()}-${nextNum}`;
 
-  const items = poData.items.map((item) => {
-    const q = parseFloat(item.quantity) || 0;
-    const p = parseFloat(item.unitPrice) || 0;
+  const items = [];
+  for (const item of poData.items) {
+    const q = parseFiniteNumber(item.quantity);
+    const p = parseFiniteNumber(item.unitPrice);
+    const taxRate = item.taxRate !== undefined && item.taxRate !== '' ? parseFiniteNumber(item.taxRate) : 18;
+    if (Number.isNaN(q) || q <= 0) {
+      return res.status(400).json({ success: false, error: 'Ordered quantity must be greater than 0.' });
+    }
+    if (Number.isNaN(p) || p < 0) {
+      return res.status(400).json({ success: false, error: 'Item unit price cannot be negative.' });
+    }
+    if (Number.isNaN(taxRate) || taxRate < 0 || taxRate > 100) {
+      return res.status(400).json({ success: false, error: 'Tax rate must be between 0% and 100%.' });
+    }
     const sub = q * p;
-    const taxRate = item.taxRate !== undefined ? parseFloat(item.taxRate) : 18;
     const total = sub + (sub * taxRate) / 100;
-    return {
+    items.push({
       materialId: item.materialId,
       materialName: item.materialName || 'Material',
       quantity: q,
@@ -269,8 +289,8 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
       unitPrice: p,
       taxRate,
       total,
-    };
-  });
+    });
+  }
 
   const subtotal = items.reduce((acc, curr) => acc + curr.quantity * curr.unitPrice, 0);
   const tax = items.reduce((acc, curr) => acc + (curr.quantity * curr.unitPrice * curr.taxRate) / 100, 0);
@@ -378,10 +398,14 @@ export const updateDelivery = asyncHandler(async (req, res) => {
   }
 
   const updatedStatus = typeof statusData === 'string' ? statusData : statusData.status || delivery.status;
-  const deliveredQty =
-    statusData.deliveredQuantity !== undefined
-      ? parseFloat(statusData.deliveredQuantity)
-      : delivery.deliveredQuantity;
+  let deliveredQty = delivery.deliveredQuantity;
+  if (statusData.deliveredQuantity !== undefined) {
+    const dq = parseFiniteNumber(statusData.deliveredQuantity);
+    if (Number.isNaN(dq) || dq < 0) {
+      return res.status(400).json({ success: false, error: 'Delivered quantity cannot be negative.' });
+    }
+    deliveredQty = dq;
+  }
   const remainingQty = Math.max(0, (delivery.orderedQuantity || 0) - (deliveredQty || 0));
 
   delivery.status = updatedStatus;
@@ -429,11 +453,21 @@ export const createGRN = asyncHandler(async (req, res) => {
   const id = generateUniqueId('GRN');
   const grnNumber = `GRN-${new Date().getFullYear()}-${nextNum}`;
 
-  const items = (grnData.items || []).map((item) => {
-    const rec = parseFloat(item.receivedQuantity) || 0;
-    const acc = parseFloat(item.acceptedQuantity) || 0;
-    const rej = parseFloat(item.rejectedQuantity) || 0;
-    return {
+  const items = [];
+  for (const item of grnData.items || []) {
+    const rec = parseFiniteNumber(item.receivedQuantity);
+    const acc = parseFiniteNumber(item.acceptedQuantity);
+    const rej = item.rejectedQuantity !== undefined && item.rejectedQuantity !== '' ? parseFiniteNumber(item.rejectedQuantity) : 0;
+    if (Number.isNaN(rec) || rec <= 0) {
+      return res.status(400).json({ success: false, error: 'Received quantity must be greater than 0.' });
+    }
+    if (Number.isNaN(acc) || acc < 0 || Number.isNaN(rej) || rej < 0) {
+      return res.status(400).json({ success: false, error: 'Accepted and rejected quantities cannot be negative.' });
+    }
+    if (acc + rej > rec) {
+      return res.status(400).json({ success: false, error: 'Accepted + Rejected quantities cannot exceed Received quantity.' });
+    }
+    items.push({
       materialId: item.materialId,
       materialName: item.materialName || 'Material',
       unit: item.unit || 'pcs',
@@ -442,8 +476,8 @@ export const createGRN = asyncHandler(async (req, res) => {
       acceptedQuantity: acc,
       rejectedQuantity: rej,
       remarks: item.remarks || '',
-    };
-  });
+    });
+  }
 
   const grn = await GRN.create({
     id,

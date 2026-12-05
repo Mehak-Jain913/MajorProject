@@ -2,18 +2,18 @@
  * Common formatting helpers for construction metrics & data display
  */
 
-export const formatCurrency = (amount, currency = 'USD') => {
-  if (amount === undefined || amount === null) return '$0.00';
-  return new Intl.NumberFormat('en-US', {
+export const formatCurrency = (amount, currency = 'INR') => {
+  if (amount === undefined || amount === null || Number.isNaN(Number(amount))) return '₹0';
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
 };
 
 export const formatNumber = (val) => {
-  if (val === undefined || val === null) return '0';
-  return new Intl.NumberFormat('en-US').format(val);
+  if (val === undefined || val === null || Number.isNaN(Number(val))) return '0';
+  return new Intl.NumberFormat('en-IN').format(Number(val));
 };
 
 export const formatPercent = (val) => {

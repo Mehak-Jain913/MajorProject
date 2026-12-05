@@ -10,9 +10,11 @@ import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { CreateProjectModal } from '../../components/projects/CreateProjectModal';
 import { useProjects } from '../../hooks/useProjects';
 import { useLabour } from '../../hooks/useLabour';
+import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { PROJECT_TYPES } from '../../mock/projectData';
 import { formatLakhs } from '../../utils/formatters';
+import { calculateDurationDays } from '../../utils/dateUtils';
 import {
   FolderKanban,
   Plus,
@@ -36,6 +38,7 @@ export const ProjectsPage = () => {
   const navigate = useNavigate();
   const { projects, addProject, deleteProject } = useProjects();
   const { workers, supervisors } = useLabour();
+  const { user } = useAuth();
   const { addToast } = useToast();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -288,13 +291,21 @@ export const ProjectsPage = () => {
 
                   <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
                     <div className="p-2.5 rounded-lg bg-white border border-slate-200/70">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                      <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">
                         Target Completion
                       </span>
                       <span className="font-bold text-slate-800 mt-0.5 flex items-center gap-1">
                         <Calendar className="w-3 h-3 text-amber-600" />
                         {project.targetDate || 'TBD'}
                       </span>
+                      {(() => {
+                        const dur = project.durationDays || calculateDurationDays(project.startDate, project.targetDate);
+                        return dur > 0 ? (
+                          <span className="text-[10px] text-slate-500 font-semibold block mt-0.5">
+                            {dur} Days Duration
+                          </span>
+                        ) : null;
+                      })()}
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-white border border-slate-200/70">
@@ -313,7 +324,7 @@ export const ProjectsPage = () => {
                         <User className="w-3.5 h-3.5 text-slate-400" />
                         Manager:
                       </span>
-                      <span className="font-bold text-slate-900">{project.manager}</span>
+                      <span className="font-bold text-slate-900">{user?.name || project.manager}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1 text-slate-500">

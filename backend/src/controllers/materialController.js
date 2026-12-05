@@ -12,6 +12,7 @@ import { Project } from '../models/ProjectModels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
+import { parseFiniteNumber } from '../utils/validation.js';
 
 const computeStockStatus = (qty, minimumStock = 0, reorderLevel = 0) => {
   if (qty <= 0) return 'Out of Stock';
@@ -69,6 +70,23 @@ export const createMaterial = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, error: 'Material name is required.' });
   }
 
+  const unitPriceVal = data.unitPrice !== undefined && data.unitPrice !== '' ? parseFiniteNumber(data.unitPrice) : 0;
+  if (Number.isNaN(unitPriceVal) || unitPriceVal < 0) {
+    return res.status(400).json({ success: false, error: 'Material unit price cannot be negative.' });
+  }
+  const reorderVal = data.reorderLevel !== undefined && data.reorderLevel !== '' ? parseFiniteNumber(data.reorderLevel) : 0;
+  const minStockVal = data.minimumStock !== undefined && data.minimumStock !== '' ? parseFiniteNumber(data.minimumStock) : 0;
+  if (Number.isNaN(reorderVal) || reorderVal < 0 || Number.isNaN(minStockVal) || minStockVal < 0) {
+    return res.status(400).json({ success: false, error: 'Stock thresholds cannot be negative.' });
+  }
+  const initQtyVal = data.initialQuantity !== undefined && data.initialQuantity !== '' ? parseFiniteNumber(data.initialQuantity) : 0;
+  if (Number.isNaN(initQtyVal) || initQtyVal < 0) {
+    return res.status(400).json({ success: false, error: 'Initial stock quantity cannot be negative.' });
+  }
+  if (data.projectId && data.initialQuantity !== undefined && data.initialQuantity !== '' && initQtyVal <= 0) {
+    return res.status(400).json({ success: false, error: 'Initial stock quantity must be greater than 0.' });
+  }
+
   const count = await Material.countDocuments({ managerId });
   const id = generateUniqueId('MAT');
   const code = String(data.code || `MAT-${String(count + 1).padStart(3, '0')}`).trim();
@@ -80,17 +98,17 @@ export const createMaterial = asyncHandler(async (req, res) => {
     name: String(data.name).trim(),
     category: data.category || 'Other',
     unit: data.unit || 'bags',
-    reorderLevel: parseFloat(data.reorderLevel) || 0,
-    minimumStock: parseFloat(data.minimumStock) || 0,
-    unitPrice: parseFloat(data.unitPrice) || 0,
+    reorderLevel: reorderVal,
+    minimumStock: minStockVal,
+    unitPrice: unitPriceVal,
     defaultSupplier: String(data.defaultSupplier || '').trim(),
     description: String(data.description || '').trim(),
   });
 
-  if (data.projectId && parseFloat(data.initialQuantity) > 0) {
+  if (data.projectId && initQtyVal > 0) {
     const project = await Project.findOne({ id: data.projectId, managerId });
     if (project) {
-      const qty = parseFloat(data.initialQuantity);
+      const qty = initQtyVal;
       const nowStamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
       await Inventory.create({
         id: generateUniqueId('INV'),
@@ -126,6 +144,28 @@ export const updateMaterial = asyncHandler(async (req, res) => {
   const managerId = req.user.id;
   const { id } = req.params;
   const { managerId: _ignoredManager, id: _ignoredId, ...updates } = req.body || {};
+
+  if (updates.unitPrice !== undefined) {
+    const p = parseFiniteNumber(updates.unitPrice);
+    if (Number.isNaN(p) || p < 0) {
+      return res.status(400).json({ success: false, error: 'Unit price cannot be negative.' });
+    }
+    updates.unitPrice = p;
+  }
+  if (updates.reorderLevel !== undefined) {
+    const r = parseFiniteNumber(updates.reorderLevel);
+    if (Number.isNaN(r) || r < 0) {
+      return res.status(400).json({ success: false, error: 'Reorder level cannot be negative.' });
+    }
+    updates.reorderLevel = r;
+  }
+  if (updates.minimumStock !== undefined) {
+    const m = parseFiniteNumber(updates.minimumStock);
+    if (Number.isNaN(m) || m < 0) {
+      return res.status(400).json({ success: false, error: 'Minimum stock cannot be negative.' });
+    }
+    updates.minimumStock = m;
+  }
 
   const material = await Material.findOneAndUpdate(
     { id, managerId },
@@ -407,8 +447,14 @@ export const updateMaterialRequestStatus = asyncHandler(async (req, res) => {
 export const recordConsumption = asyncHandler(async (req, res) => {
   const managerId = req.user.id;
   const data = req.body || {};
-  const planned = parseFloat(data.plannedQuantity) || 0;
-  const actual = parseFloat(data.actualQuantity) || 0;
+  const planned = data.plannedQuantity !== undefined && data.plannedQuantity !== '' ? parseFiniteNumber(data.plannedQuantity) : 0;
+  const actual = parseFiniteNumber(data.actualQuantity);
+  if (Number.isNaN(planned) || planned < 0) {
+    return res.status(400).json({ success: false, error: 'Planned quantity cannot be negative.' });
+  }
+  if (Number.isNaN(actual) || actual <= 0) {
+    return res.status(400).json({ success: false, error: 'Actual consumed quantity must be greater than 0.' });
+  }
   const variance = actual - planned;
   const variancePct = planned > 0 ? Math.round((variance / planned) * 100 * 10) / 10 : 0;
 

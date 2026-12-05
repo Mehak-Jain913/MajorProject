@@ -12,6 +12,7 @@ import { Project } from '../models/ProjectModels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
+import { parseFiniteNumber } from '../utils/validation.js';
 
 const resolveOwnedProject = async (managerId, projectId) => {
   if (!projectId) return null;
@@ -64,6 +65,17 @@ export const createDailyReport = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
   }
 
+  const wfPresent = reportData.workforcePresent !== undefined && reportData.workforcePresent !== '' ? parseFiniteNumber(reportData.workforcePresent) : 0;
+  const wfReq = reportData.workforceRequired !== undefined && reportData.workforceRequired !== '' ? parseFiniteNumber(reportData.workforceRequired) : 0;
+  const progVal = reportData.overallProgress !== undefined && reportData.overallProgress !== '' ? parseFiniteNumber(reportData.overallProgress) : 0;
+
+  if (Number.isNaN(wfPresent) || wfPresent < 0 || Number.isNaN(wfReq) || wfReq < 0) {
+    return res.status(400).json({ success: false, error: 'Workforce counts cannot be negative.' });
+  }
+  if (Number.isNaN(progVal) || progVal < 0 || progVal > 100) {
+    return res.status(400).json({ success: false, error: 'Overall progress must be between 0 and 100%.' });
+  }
+
   const dateStr = reportData.date || new Date().toISOString().split('T')[0];
   const reportNum = reportData.reportNumber || `DSR-${dateStr.replace(/-/g, '')}`;
   const openIssues = await SiteIssue.countDocuments({ managerId, status: { $nin: ['Closed', 'Resolved'] } });
@@ -79,15 +91,15 @@ export const createDailyReport = asyncHandler(async (req, res) => {
     supervisorName: reportData.supervisorName || req.user.name,
     weather: reportData.weather || 'Partly Cloudy',
     siteStatus: reportData.siteStatus || 'Operational',
-    workforcePresent: parseInt(reportData.workforcePresent, 10) || 0,
-    workforceRequired: parseInt(reportData.workforceRequired, 10) || 0,
+    workforcePresent: Math.round(wfPresent),
+    workforceRequired: Math.round(wfReq),
     majorActivities: reportData.majorActivities || 'Daily construction activities execution.',
     completedWork: reportData.completedWork || '',
     materialConsumption: reportData.materialConsumption || [],
     equipmentUsed: reportData.equipmentUsed || '',
     openIssues,
     safetySummary: reportData.safetySummary || 'Daily TBT conducted.',
-    overallProgress: parseInt(reportData.overallProgress, 10) || 0,
+    overallProgress: progVal,
     remarks: reportData.remarks || '',
     tomorrowPlan: reportData.tomorrowPlan || '',
     status: 'Submitted',
@@ -133,9 +145,15 @@ export const upsertWorkProgress = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, error: 'Project not found in your workspace.' });
   }
 
-  const planned = parseFloat(progressData.plannedQuantity) || 0;
-  const completed = parseFloat(progressData.completedQuantity) || 0;
-  const pct = planned > 0 ? Math.min(100, Math.round((completed / planned) * 100)) : 0;
+  const planned = parseFiniteNumber(progressData.plannedQuantity);
+  const completed = progressData.completedQuantity !== undefined && progressData.completedQuantity !== '' ? parseFiniteNumber(progressData.completedQuantity) : 0;
+  if (Number.isNaN(planned) || planned <= 0) {
+    return res.status(400).json({ success: false, error: 'Planned quantity must be greater than 0.' });
+  }
+  if (Number.isNaN(completed) || completed < 0) {
+    return res.status(400).json({ success: false, error: 'Completed quantity cannot be negative.' });
+  }
+  const pct = Math.min(100, Math.round((completed / planned) * 100));
   const status = pct === 100 ? 'Completed' : progressData.status || 'In Progress';
   const date = progressData.date || new Date().toISOString().split('T')[0];
 

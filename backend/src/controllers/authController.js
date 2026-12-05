@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
+import { Project } from '../models/ProjectModels.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
@@ -229,6 +230,10 @@ export const updateProfile = asyncHandler(async (req, res) => {
       { $set: updateFields },
       { new: true, runValidators: true }
     );
+
+    if (trimmedName !== req.user.name) {
+      await Project.updateMany({ managerId: req.user.id }, { $set: { manager: trimmedName } });
+    }
 
     return res.json({
       success: true,

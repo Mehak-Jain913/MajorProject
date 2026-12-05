@@ -81,16 +81,17 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Project *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Project *</label>
             <Select
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
               options={projects.map((p) => ({ value: p.id, label: p.name }))}
             />
+            {errors.projectId && <span className="text-red-600 text-[11px] font-medium">{errors.projectId}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Safety Incident Category *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Safety Incident Category *</label>
             <Select
               value={type}
               onChange={(e) => setType(e.target.value)}
@@ -99,7 +100,7 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Block / Area</label>
+            <label className="block text-slate-700 font-semibold mb-1">Block / Area</label>
             <Select
               value={blockId}
               onChange={(e) => setBlockId(e.target.value)}
@@ -111,7 +112,7 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Floor Level</label>
+            <label className="block text-slate-700 font-semibold mb-1">Floor Level</label>
             <Select
               value={levelId}
               onChange={(e) => setLevelId(e.target.value)}
@@ -124,19 +125,19 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-800 pt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-200 pt-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Incident Date</label>
+            <label className="block text-slate-700 font-semibold mb-1">Incident Date</label>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Incident Time</label>
+            <label className="block text-slate-700 font-semibold mb-1">Incident Time</label>
             <Input value={time} onChange={(e) => setTime(e.target.value)} placeholder="e.g. 11:30 AM" />
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Severity Level</label>
+            <label className="block text-slate-700 font-semibold mb-1">Severity Level</label>
             <Select
               value={severity}
               onChange={(e) => setSeverity(e.target.value)}
@@ -146,29 +147,29 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Incident Description & Observation *</label>
+          <label className="block text-slate-700 font-semibold mb-1">Incident Description &amp; Observation *</label>
           <Textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe what occurred, unsafe conditions, or PPE non-compliance observed..."
           />
-          {errors.description && <span className="text-rose-400 text-[10px]">{errors.description}</span>}
+          {errors.description && <span className="text-red-600 text-[11px] font-medium">{errors.description}</span>}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Reported By</label>
+            <label className="block text-slate-700 font-semibold mb-1">Reported By</label>
             <Input value={reportedBy} onChange={(e) => setReportedBy(e.target.value)} />
           </div>
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Affected Workers / Crew</label>
+            <label className="block text-slate-700 font-semibold mb-1">Affected Workers / Crew</label>
             <Input value={affectedWorkers} onChange={(e) => setAffectedWorkers(e.target.value)} placeholder="e.g. 2 scaffolders" />
           </div>
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Immediate Action Taken on Site</label>
+          <label className="block text-slate-700 font-semibold mb-1">Immediate Action Taken on Site</label>
           <Input
             value={immediateAction}
             onChange={(e) => setImmediateAction(e.target.value)}
@@ -177,7 +178,7 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Required Long-Term Corrective Action</label>
+          <label className="block text-slate-700 font-semibold mb-1">Required Long-Term Corrective Action</label>
           <Input
             value={correctiveAction}
             onChange={(e) => setCorrectiveAction(e.target.value)}
@@ -185,11 +186,11 @@ export const ReportSafetyIncidentModal = ({ isOpen, onClose }) => {
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-          <Button variant="ghost" type="button" onClick={onClose}>
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+          <Button variant="outline" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="amber" type="submit">
+          <Button variant="primary" type="submit">
             Submit Safety Report
           </Button>
         </div>

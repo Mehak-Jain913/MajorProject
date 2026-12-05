@@ -18,10 +18,11 @@ const siteSchema = new mongoose.Schema(
       enum: ['Planning', 'Active', 'On Hold', 'Completed'],
       default: 'Active',
     },
-    areaSqFt: { type: Number, default: 0 },
-    progress: { type: Number, default: 0 },
+    areaSqFt: { type: Number, default: 0, min: 0 },
+    progress: { type: Number, default: 0, min: 0, max: 100 },
     startDate: { type: String, default: '' },
     targetDate: { type: String, default: '' },
+    durationDays: { type: Number, default: 0, min: 0 },
     description: { type: String, default: '' },
   },
   createSchemaOptions()

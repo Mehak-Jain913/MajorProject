@@ -42,11 +42,11 @@ export const SupplierTable = ({ suppliers = [], onSelectSupplier }) => {
           <div>
             <button
               onClick={() => navigate(`/suppliers/${row.id}`)}
-              className="font-bold text-white hover:text-amber-400 text-sm transition-colors text-left block"
+              className="font-bold text-slate-900 hover:text-amber-700 text-sm transition-colors text-left block cursor-pointer"
             >
               {row.name}
             </button>
-            <span className="text-[11px] text-slate-400 font-mono">{row.supplierCode} • {row.contactPerson}</span>
+            <span className="text-[11px] text-slate-500 font-mono">{row.supplierCode} • {row.contactPerson}</span>
           </div>
         </div>
       ),
@@ -71,8 +71,8 @@ export const SupplierTable = ({ suppliers = [], onSelectSupplier }) => {
       align: 'center',
       render: (val, row) => (
         <div className="text-center font-mono">
-          <span className="font-bold text-white text-sm">{row.totalOrders - row.completedOrders}</span>
-          <span className="text-[10px] text-slate-400 block">{row.completedOrders} completed</span>
+          <span className="font-bold text-slate-900 text-sm">{row.totalOrders - row.completedOrders}</span>
+          <span className="text-[11px] text-slate-500 block">{row.completedOrders} completed</span>
         </div>
       ),
     },
@@ -81,11 +81,11 @@ export const SupplierTable = ({ suppliers = [], onSelectSupplier }) => {
       key: 'averageDeliveryDays',
       render: (val, row) => (
         <div>
-          <div className="flex items-center gap-1 text-xs font-semibold text-white">
-            <Truck className="w-3.5 h-3.5 text-amber-400" />
+          <div className="flex items-center gap-1 text-xs font-semibold text-slate-900">
+            <Truck className="w-3.5 h-3.5 text-amber-600" />
             <span>{val} days avg</span>
           </div>
-          <span className="text-[10px] text-slate-400 font-mono">
+          <span className="text-[11px] text-slate-500 font-mono">
             {row.delayedOrders > 0 ? `${row.delayedOrders} delayed` : 'Zero delays'}
           </span>
         </div>
@@ -97,12 +97,12 @@ export const SupplierTable = ({ suppliers = [], onSelectSupplier }) => {
       render: (val, row) => (
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] gap-2">
-            <span className="text-slate-400">Quality:</span>
-            <span className="font-mono font-bold text-emerald-400">{val}%</span>
+            <span className="text-slate-600">Quality:</span>
+            <span className="font-mono font-bold text-emerald-700">{val}%</span>
           </div>
           <div className="flex items-center justify-between text-[11px] gap-2">
-            <span className="text-slate-400">Reliability:</span>
-            <span className="font-mono font-bold text-amber-400">{row.reliabilityScore}%</span>
+            <span className="text-slate-600">Reliability:</span>
+            <span className="font-mono font-bold text-amber-700">{row.reliabilityScore}%</span>
           </div>
         </div>
       ),

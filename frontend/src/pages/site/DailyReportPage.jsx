@@ -32,20 +32,20 @@ export const DailyReportPage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <FileText className="w-6 h-6 text-amber-400" />
-            Daily Site Reports (DSR) & Manager Clearance
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <FileText className="w-6 h-6 text-amber-600" />
+            Daily Site Reports (DSR) &amp; Manager Clearance
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
             Comprehensive daily site logs capturing workforce, work completed, material consumption, site issues, and safety summary.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Button
-            variant={activeTab === 'new' ? 'amber' : 'secondary'}
+            variant={activeTab === 'new' ? 'primary' : 'outline'}
             size="sm"
             onClick={() => {
               setActiveTab('new');
@@ -58,7 +58,7 @@ export const DailyReportPage = () => {
           </Button>
 
           <Button
-            variant={activeTab === 'history' ? 'amber' : 'secondary'}
+            variant={activeTab === 'history' ? 'primary' : 'outline'}
             size="sm"
             onClick={() => setActiveTab('history')}
             className="gap-1.5 text-xs"
@@ -120,7 +120,7 @@ export const DailyReportPage = () => {
                       <span>Approve Report</span>
                     </Button>
                   ) : (
-                    <span className="text-[10px] text-slate-400 font-mono">Progress: {report.overallProgress}%</span>
+                    <span className="text-[10px] text-slate-300 font-mono">Progress: {report.overallProgress}%</span>
                   )}
 
                   <Button

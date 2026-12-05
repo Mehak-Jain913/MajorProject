@@ -10,7 +10,12 @@ import { useLabour } from '../../hooks/useLabour';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { PROJECT_TYPES } from '../../mock/projectData';
-import { Building2, ArrowLeft, Save, Calendar, User, MapPin, DollarSign, Briefcase } from 'lucide-react';
+import {
+  getTodayLocalISO,
+  addDaysToISODate,
+  calculateDurationDays,
+} from '../../utils/dateUtils';
+import { Building2, ArrowLeft, Save, Calendar, User, MapPin, DollarSign, Briefcase, Clock } from 'lucide-react';
 
 export const ProjectEditPage = () => {
   const { id, projectId } = useParams();
@@ -78,6 +83,10 @@ export const ProjectEditPage = () => {
     );
   }
 
+  const today = getTodayLocalISO();
+  const durationDays = calculateDurationDays(formData.startDate, formData.targetDate);
+  const startDateChanged = project && formData.startDate !== (project.startDate || '');
+
   const validate = () => {
     const newErrors = {};
 
@@ -91,16 +100,22 @@ export const ProjectEditPage = () => {
 
     if (!formData.startDate) {
       newErrors.startDate = 'Start Date is required';
+    } else if (startDateChanged && formData.startDate < today) {
+      newErrors.startDate = 'Updated start date cannot be in the past';
     }
 
     if (!formData.targetDate) {
       newErrors.targetDate = 'Completion Date is required';
+    } else if (formData.targetDate !== (project.targetDate || '') && formData.targetDate < today) {
+      newErrors.targetDate = 'Updated completion date cannot be in the past';
+    } else if (formData.startDate && formData.targetDate <= formData.startDate) {
+      newErrors.targetDate = 'Completion date must be later than start date';
     }
 
-    if (!formData.budget) {
+    if (formData.budget === '' || formData.budget === null || formData.budget === undefined) {
       newErrors.budget = 'Project Budget is required';
-    } else if (isNaN(formData.budget) || parseFloat(formData.budget) <= 0) {
-      newErrors.budget = 'Budget must be a valid positive amount';
+    } else if (Number.isNaN(Number(formData.budget)) || Number(formData.budget) <= 0) {
+      newErrors.budget = 'Budget must be a positive amount';
     }
 
     setErrors(newErrors);
@@ -131,9 +146,10 @@ export const ProjectEditPage = () => {
     e.preventDefault();
     if (!validate()) return;
 
+    const { manager: _ignoredManager, ...payload } = formData;
     setIsSaving(true);
     const res = await updateProject(project.id, {
-      ...formData,
+      ...payload,
       budget: parseFloat(formData.budget),
       progress: Math.min(100, Math.max(0, parseFloat(formData.progress) || 0)),
     });
@@ -238,9 +254,11 @@ export const ProjectEditPage = () => {
             <Input
               label="Project Manager"
               name="manager"
-              value={formData.manager}
-              onChange={handleChange}
+              value={user?.name || formData.manager || ''}
+              readOnly
+              isDisabled
               leftIcon={User}
+              helperText="Linked to your Project Manager profile"
             />
 
             <Select
@@ -264,6 +282,7 @@ export const ProjectEditPage = () => {
               label="Start Date"
               name="startDate"
               type="date"
+              min={project.startDate && project.startDate < today ? project.startDate : today}
               value={formData.startDate}
               onChange={handleChange}
               error={errors.startDate}
@@ -275,6 +294,7 @@ export const ProjectEditPage = () => {
               label="Target Completion Date"
               name="targetDate"
               type="date"
+              min={formData.startDate ? addDaysToISODate(formData.startDate, 1) : today}
               value={formData.targetDate}
               onChange={handleChange}
               error={errors.targetDate}
@@ -286,6 +306,7 @@ export const ProjectEditPage = () => {
               label="Budget (in ₹ Lakhs)"
               name="budget"
               type="number"
+              min="0.01"
               step="0.1"
               value={formData.budget}
               onChange={handleChange}
@@ -294,6 +315,18 @@ export const ProjectEditPage = () => {
               leftIcon={DollarSign}
             />
           </div>
+
+          {durationDays !== null && durationDays > 0 && (
+            <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                Calculated Project Duration:
+              </span>
+              <span className="font-bold text-slate-900">
+                {durationDays} {durationDays === 1 ? 'Day' : 'Days'}
+              </span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input

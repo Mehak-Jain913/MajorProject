@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { protect, requireProjectManager } from '../middleware/authMiddleware.js';
 import {
   getLabourBootstrap,
+  getLabourCosts,
   createContractor,
   createWorker,
   updateWorker,
@@ -16,6 +17,7 @@ const router = Router();
 router.use(protect, requireProjectManager);
 
 router.get('/bootstrap', getLabourBootstrap);
+router.get('/costs', getLabourCosts);
 router.post('/contractors', createContractor);
 router.post('/workers', createWorker);
 router.put('/workers/:id', updateWorker);

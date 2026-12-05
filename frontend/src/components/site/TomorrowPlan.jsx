@@ -14,11 +14,11 @@ export const TomorrowPlan = ({ plans = [] }) => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="font-bold text-white text-base flex items-center gap-2">
-          <Sun className="w-5 h-5 text-amber-400" />
-          Tomorrow Site Work Plan & Resource Readiness
+        <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+          <Sun className="w-5 h-5 text-amber-600" />
+          Tomorrow Site Work Plan &amp; Resource Readiness
         </h3>
-        <span className="text-xs font-mono text-slate-400">Target Shift: Tomorrow Morning</span>
+        <span className="text-xs font-mono text-slate-600">Target Shift: Tomorrow Morning</span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

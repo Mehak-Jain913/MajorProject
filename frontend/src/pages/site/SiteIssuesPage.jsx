@@ -18,18 +18,18 @@ export const SiteIssuesPage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-            <AlertTriangle className="w-6 h-6 text-amber-400" />
-            Operational Site Issues & Bottlenecks
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <AlertTriangle className="w-6 h-6 text-amber-600" />
+            Operational Site Issues &amp; Bottlenecks
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
             Material delays, labour shortages, equipment breakdowns, quality non-compliance, and design clash resolutions.
           </p>
         </div>
 
-        <Button variant="amber" onClick={() => setIsModalOpen(true)} className="gap-2 shrink-0">
+        <Button variant="secondary" onClick={() => setIsModalOpen(true)} className="gap-2 shrink-0">
           <Plus className="w-4 h-4" />
           <span>Report Site Issue</span>
         </Button>

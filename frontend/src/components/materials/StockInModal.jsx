@@ -156,6 +156,7 @@ export const StockInModal = ({ isOpen, onClose }) => {
             label={`Received Quantity (${selectedMaterial?.unit || 'units'})`}
             name="quantity"
             type="number"
+            min="0.01"
             step="0.01"
             placeholder={`e.g. 500`}
             value={formData.quantity}

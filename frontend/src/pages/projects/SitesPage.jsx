@@ -11,6 +11,11 @@ import { useProjects } from '../../hooks/useProjects';
 import { useLabour } from '../../hooks/useLabour';
 import { useToast } from '../../hooks/useToast';
 import {
+  getTodayLocalISO,
+  addDaysToISODate,
+  calculateDurationDays,
+} from '../../utils/dateUtils';
+import {
   MapPin,
   Plus,
   Building2,
@@ -19,6 +24,7 @@ import {
   Trash2,
   Calendar,
   Layers,
+  Clock,
 } from 'lucide-react';
 
 const SITE_TYPES = [
@@ -98,10 +104,37 @@ export const SitesPage = () => {
     setIsModalOpen(true);
   };
 
+  const today = getTodayLocalISO();
+  const siteDurationDays = calculateDurationDays(formData.startDate, formData.targetDate);
+
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = 'Site name is required.';
     if (!formData.location.trim()) newErrors.location = 'Site location is required.';
+
+    const startChanged = editingSite ? formData.startDate !== (editingSite.startDate || '') : true;
+    const targetChanged = editingSite ? formData.targetDate !== (editingSite.targetDate || '') : true;
+
+    if (formData.startDate && startChanged && formData.startDate < today) {
+      newErrors.startDate = 'Site start date cannot be earlier than today.';
+    }
+    if (formData.targetDate) {
+      if (targetChanged && formData.targetDate < today) {
+        newErrors.targetDate = 'Site target date cannot be in the past.';
+      } else if (formData.startDate && formData.targetDate <= formData.startDate) {
+        newErrors.targetDate = 'Target date must be later than start date.';
+      }
+    }
+    if (formData.areaSqFt !== '' && (Number.isNaN(Number(formData.areaSqFt)) || Number(formData.areaSqFt) < 0)) {
+      newErrors.areaSqFt = 'Area cannot be negative.';
+    }
+    if (
+      formData.progress !== '' &&
+      (Number.isNaN(Number(formData.progress)) || Number(formData.progress) < 0 || Number(formData.progress) > 100)
+    ) {
+      newErrors.progress = 'Progress must be between 0 and 100.';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -295,6 +328,10 @@ export const SitesPage = () => {
                     <Calendar className="w-3 h-3 text-slate-400" />
                     <span>
                       {site.startDate || 'TBD'} → {site.targetDate || 'TBD'}
+                      {(() => {
+                        const dur = site.durationDays || calculateDurationDays(site.startDate, site.targetDate);
+                        return dur > 0 ? ` (${dur} days)` : '';
+                      })()}
                     </span>
                   </div>
                 )}
@@ -410,8 +447,10 @@ export const SitesPage = () => {
             <Input
               label="Area (sq.ft.)"
               type="number"
+              min="0"
               value={formData.areaSqFt}
               onChange={(e) => setFormData((p) => ({ ...p, areaSqFt: e.target.value }))}
+              error={errors.areaSqFt}
               placeholder="e.g. 25000"
             />
             <Input
@@ -421,6 +460,7 @@ export const SitesPage = () => {
               max="100"
               value={formData.progress}
               onChange={(e) => setFormData((p) => ({ ...p, progress: e.target.value }))}
+              error={errors.progress}
             />
           </div>
 
@@ -428,16 +468,32 @@ export const SitesPage = () => {
             <Input
               label="Start Date"
               type="date"
+              min={editingSite?.startDate && editingSite.startDate < today ? editingSite.startDate : today}
               value={formData.startDate}
               onChange={(e) => setFormData((p) => ({ ...p, startDate: e.target.value }))}
+              error={errors.startDate}
             />
             <Input
               label="Target Completion"
               type="date"
+              min={formData.startDate ? addDaysToISODate(formData.startDate, 1) : addDaysToISODate(today, 1)}
               value={formData.targetDate}
               onChange={(e) => setFormData((p) => ({ ...p, targetDate: e.target.value }))}
+              error={errors.targetDate}
             />
           </div>
+
+          {siteDurationDays !== null && siteDurationDays > 0 && (
+            <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+              <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                Calculated Site Duration:
+              </span>
+              <span className="font-bold text-slate-900">
+                {siteDurationDays} {siteDurationDays === 1 ? 'Day' : 'Days'}
+              </span>
+            </div>
+          )}
 
           <Textarea
             label="Site Notes / Scope"

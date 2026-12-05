@@ -47,8 +47,22 @@ export const AddMaterialModal = ({ isOpen, onClose }) => {
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = 'Material name is required.';
-    if (formData.unitPrice && parseFloat(formData.unitPrice) < 0) {
+    if (formData.unitPrice !== '' && (Number.isNaN(Number(formData.unitPrice)) || Number(formData.unitPrice) < 0)) {
       newErrors.unitPrice = 'Unit price cannot be negative.';
+    }
+    if (formData.reorderLevel !== '' && (Number.isNaN(Number(formData.reorderLevel)) || Number(formData.reorderLevel) < 0)) {
+      newErrors.reorderLevel = 'Reorder level cannot be negative.';
+    }
+    if (formData.minimumStock !== '' && (Number.isNaN(Number(formData.minimumStock)) || Number(formData.minimumStock) < 0)) {
+      newErrors.minimumStock = 'Minimum stock cannot be negative.';
+    }
+    if (formData.initialQuantity !== '') {
+      const iq = Number(formData.initialQuantity);
+      if (Number.isNaN(iq) || iq < 0 || (formData.projectId && iq <= 0)) {
+        newErrors.initialQuantity = formData.projectId
+          ? 'Initial stock quantity must be greater than 0.'
+          : 'Initial stock quantity cannot be negative.';
+      }
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -166,6 +180,7 @@ export const AddMaterialModal = ({ isOpen, onClose }) => {
             min="0"
             value={formData.reorderLevel}
             onChange={(e) => setFormData((p) => ({ ...p, reorderLevel: e.target.value }))}
+            error={errors.reorderLevel}
           />
           <Input
             label="Minimum Safety Stock"
@@ -173,6 +188,7 @@ export const AddMaterialModal = ({ isOpen, onClose }) => {
             min="0"
             value={formData.minimumStock}
             onChange={(e) => setFormData((p) => ({ ...p, minimumStock: e.target.value }))}
+            error={errors.minimumStock}
           />
         </div>
 
@@ -194,9 +210,11 @@ export const AddMaterialModal = ({ isOpen, onClose }) => {
               <Input
                 label={`Initial Quantity (${formData.unit})`}
                 type="number"
-                min="0"
+                min="0.01"
+                step="any"
                 value={formData.initialQuantity}
                 onChange={(e) => setFormData((p) => ({ ...p, initialQuantity: e.target.value }))}
+                error={errors.initialQuantity}
                 placeholder="e.g. 100"
               />
             </div>

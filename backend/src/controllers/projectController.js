@@ -12,6 +12,12 @@ import { Site } from '../models/SiteModel.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { generateUniqueId } from '../utils/idGenerator.js';
 import { createManagerNotification } from '../utils/notificationService.js';
+import {
+  getTodayLocalISO,
+  isValidISODate,
+  calculateDurationDays,
+  parseFiniteNumber,
+} from '../utils/validation.js';
 
 export const getProjectsBootstrap = asyncHandler(async (req, res) => {
   const managerId = req.user.id;
@@ -59,13 +65,49 @@ export const createProject = asyncHandler(async (req, res) => {
   const id = generateUniqueId('PRJ');
   const code = String(payload.code || `PRJ-${String(nextNum).padStart(3, '0')}`).trim();
 
-  const startDate = payload.startDate || '';
-  const targetDate = payload.expectedCompletion || payload.targetDate || '';
-  let daysRemaining = 180;
-  if (targetDate) {
-    const diff = Math.ceil((new Date(targetDate).getTime() - Date.now()) / 86400000);
-    daysRemaining = Number.isFinite(diff) ? Math.max(0, diff) : 180;
+  const startDate = String(payload.startDate || '').trim();
+  const targetDate = String(payload.expectedCompletion || payload.targetDate || '').trim();
+  const today = getTodayLocalISO();
+
+  if (!isValidISODate(startDate)) {
+    return res.status(400).json({ success: false, error: 'A valid project start date is required.' });
   }
+  if (startDate < today) {
+    return res.status(400).json({
+      success: false,
+      error: 'Start date cannot be earlier than today for a new project.',
+    });
+  }
+  if (!isValidISODate(targetDate)) {
+    return res.status(400).json({ success: false, error: 'A valid expected completion date is required.' });
+  }
+  if (targetDate < today || targetDate <= startDate) {
+    return res.status(400).json({
+      success: false,
+      error: 'End date must be later than the start date and cannot be in the past.',
+    });
+  }
+
+  const budgetVal = parseFiniteNumber(payload.budget);
+  if (Number.isNaN(budgetVal) || budgetVal < 0) {
+    return res.status(400).json({
+      success: false,
+      error: 'Project budget must be a valid non-negative amount.',
+    });
+  }
+
+  const spentVal = payload.spent !== undefined && payload.spent !== '' ? parseFiniteNumber(payload.spent) : 0;
+  if (Number.isNaN(spentVal) || spentVal < 0) {
+    return res.status(400).json({ success: false, error: 'Spent amount cannot be negative.' });
+  }
+
+  const progressVal = payload.progress !== undefined && payload.progress !== '' ? parseFiniteNumber(payload.progress) : 0;
+  if (Number.isNaN(progressVal) || progressVal < 0 || progressVal > 100) {
+    return res.status(400).json({ success: false, error: 'Progress must be between 0 and 100.' });
+  }
+
+  const durationDays = Math.max(1, calculateDurationDays(startDate, targetDate) || 1);
+  const daysRemaining = Math.max(0, calculateDurationDays(today, targetDate) ?? durationDays);
 
   const project = await Project.create({
     id,
@@ -75,13 +117,14 @@ export const createProject = asyncHandler(async (req, res) => {
     client: String(payload.client || 'Client N/A').trim(),
     location: String(payload.location || '').trim(),
     type: payload.type || 'Residential',
-    manager: String(payload.manager || req.user.name).trim(),
+    manager: req.user.name,
     supervisorIds: validSupervisorIds,
     startDate,
     targetDate,
-    budget: parseFloat(payload.budget) || 0,
-    spent: parseFloat(payload.spent) || 0,
-    progress: parseFloat(payload.progress) || 0,
+    durationDays,
+    budget: budgetVal,
+    spent: spentVal,
+    progress: progressVal,
     healthScore: payload.healthScore ?? 95,
     status: payload.status || 'Planning',
     description: payload.description || '',
@@ -160,7 +203,17 @@ export const createProject = asyncHandler(async (req, res) => {
 export const updateProject = asyncHandler(async (req, res) => {
   const managerId = req.user.id;
   const { id } = req.params;
-  const { managerId: _ignoredManager, id: _ignoredId, ...updatedFields } = req.body || {};
+  const {
+    managerId: _ignoredManager,
+    id: _ignoredId,
+    manager: _ignoredManagerName,
+    ...updatedFields
+  } = req.body || {};
+
+  const existingProject = await Project.findOne({ $or: [{ id }, { code: id }], managerId });
+  if (!existingProject) {
+    return res.status(404).json({ success: false, error: 'Project not found.' });
+  }
 
   if (Array.isArray(updatedFields.supervisorIds)) {
     const ownedSupervisors = await Supervisor.find({
@@ -178,16 +231,73 @@ export const updateProject = asyncHandler(async (req, res) => {
   if (updatedFields.expectedCompletion && !updatedFields.targetDate) {
     updatedFields.targetDate = updatedFields.expectedCompletion;
   }
+  delete updatedFields.expectedCompletion;
+
+  const today = getTodayLocalISO();
+  const nextStart = updatedFields.startDate !== undefined ? String(updatedFields.startDate).trim() : existingProject.startDate;
+  const nextTarget = updatedFields.targetDate !== undefined ? String(updatedFields.targetDate).trim() : existingProject.targetDate;
+
+  if (updatedFields.startDate !== undefined && nextStart !== existingProject.startDate) {
+    if (!isValidISODate(nextStart) || nextStart < today) {
+      return res.status(400).json({
+        success: false,
+        error: 'Updated start date must be valid and cannot be moved into the past.',
+      });
+    }
+  }
+
+  if (updatedFields.targetDate !== undefined && nextTarget !== existingProject.targetDate) {
+    if (!isValidISODate(nextTarget) || nextTarget < today) {
+      return res.status(400).json({
+        success: false,
+        error: 'Updated completion date must be valid and cannot be in the past.',
+      });
+    }
+  }
+
+  if (nextStart && nextTarget) {
+    const duration = calculateDurationDays(nextStart, nextTarget);
+    if (duration === null || duration <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'End date must be later than the start date.',
+      });
+    }
+    updatedFields.durationDays = duration;
+    updatedFields.daysRemaining = Math.max(0, calculateDurationDays(today, nextTarget) ?? 0);
+  }
+
+  if (updatedFields.budget !== undefined) {
+    const bVal = parseFiniteNumber(updatedFields.budget);
+    if (Number.isNaN(bVal) || bVal < 0) {
+      return res.status(400).json({ success: false, error: 'Project budget cannot be negative.' });
+    }
+    updatedFields.budget = bVal;
+  }
+
+  if (updatedFields.spent !== undefined) {
+    const sVal = parseFiniteNumber(updatedFields.spent);
+    if (Number.isNaN(sVal) || sVal < 0) {
+      return res.status(400).json({ success: false, error: 'Spent amount cannot be negative.' });
+    }
+    updatedFields.spent = sVal;
+  }
+
+  if (updatedFields.progress !== undefined) {
+    const pVal = parseFiniteNumber(updatedFields.progress);
+    if (Number.isNaN(pVal) || pVal < 0 || pVal > 100) {
+      return res.status(400).json({ success: false, error: 'Progress must be between 0 and 100.' });
+    }
+    updatedFields.progress = pVal;
+  }
+
+  updatedFields.manager = req.user.name;
 
   const project = await Project.findOneAndUpdate(
     { $or: [{ id }, { code: id }], managerId },
     { $set: updatedFields },
-    { new: true }
+    { new: true, runValidators: true }
   );
-
-  if (!project) {
-    return res.status(404).json({ success: false, error: 'Project not found.' });
-  }
 
   if (Array.isArray(updatedFields.supervisorIds)) {
     await Supervisor.updateMany(

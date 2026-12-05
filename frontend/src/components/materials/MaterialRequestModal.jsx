@@ -192,6 +192,7 @@ export const MaterialRequestModal = ({ isOpen, onClose }) => {
             label={`Requested Qty (${selectedMaterial?.unit || 'units'})`}
             name="requestedQuantity"
             type="number"
+            min="0.01"
             step="0.01"
             placeholder="e.g. 300"
             value={formData.requestedQuantity}

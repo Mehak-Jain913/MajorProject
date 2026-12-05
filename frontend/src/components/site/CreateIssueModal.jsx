@@ -85,17 +85,17 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Project *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Project *</label>
             <Select
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
               options={projects.map((p) => ({ value: p.id, label: p.name }))}
             />
-            {errors.projectId && <span className="text-rose-400 text-[10px]">{errors.projectId}</span>}
+            {errors.projectId && <span className="text-red-600 text-[11px] font-medium">{errors.projectId}</span>}
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Issue Category Type *</label>
+            <label className="block text-slate-700 font-semibold mb-1">Issue Category Type *</label>
             <Select
               value={type}
               onChange={(e) => setType(e.target.value)}
@@ -104,7 +104,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Block / Area</label>
+            <label className="block text-slate-700 font-semibold mb-1">Block / Area</label>
             <Select
               value={blockId}
               onChange={(e) => setBlockId(e.target.value)}
@@ -116,7 +116,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Floor Level</label>
+            <label className="block text-slate-700 font-semibold mb-1">Floor Level</label>
             <Select
               value={levelId}
               onChange={(e) => setLevelId(e.target.value)}
@@ -130,29 +130,29 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Issue Summary Title *</label>
+          <label className="block text-slate-700 font-semibold mb-1">Issue Summary Title *</label>
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Steel rebar consignment PO-2026-203 delayed by 2 days"
+            placeholder="e.g. Steel rebar consignment delayed by 2 days"
           />
-          {errors.title && <span className="text-rose-400 text-[10px]">{errors.title}</span>}
+          {errors.title && <span className="text-red-600 text-[11px] font-medium">{errors.title}</span>}
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Detailed Operational Impact Description *</label>
+          <label className="block text-slate-700 font-semibold mb-1">Detailed Operational Impact Description *</label>
           <Textarea
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe cause, location, and potential construction delay..."
           />
-          {errors.description && <span className="text-rose-400 text-[10px]">{errors.description}</span>}
+          {errors.description && <span className="text-red-600 text-[11px] font-medium">{errors.description}</span>}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-800 pt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-200 pt-3">
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Priority Level</label>
+            <label className="block text-slate-700 font-semibold mb-1">Priority Level</label>
             <Select
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
@@ -161,7 +161,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Assign Resolution To</label>
+            <label className="block text-slate-700 font-semibold mb-1">Assign Resolution To</label>
             <Input
               value={assignedTo}
               onChange={(e) => setAssignedTo(e.target.value)}
@@ -170,7 +170,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
           </div>
 
           <div>
-            <label className="block text-slate-300 font-semibold mb-1">Target Resolution Date</label>
+            <label className="block text-slate-700 font-semibold mb-1">Target Resolution Date</label>
             <Input
               type="date"
               value={dueDate}
@@ -180,7 +180,7 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
         </div>
 
         <div>
-          <label className="block text-slate-300 font-semibold mb-1">Impact Category</label>
+          <label className="block text-slate-700 font-semibold mb-1">Impact Category</label>
           <Select
             value={impact}
             onChange={(e) => setImpact(e.target.value)}
@@ -194,11 +194,11 @@ export const CreateIssueModal = ({ isOpen, onClose }) => {
           />
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
-          <Button variant="ghost" type="button" onClick={onClose}>
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+          <Button variant="outline" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="amber" type="submit">
+          <Button variant="primary" type="submit">
             Log Site Issue
           </Button>
         </div>

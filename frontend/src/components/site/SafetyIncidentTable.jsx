@@ -48,8 +48,8 @@ export const SafetyIncidentTable = ({ incidents = [] }) => {
       key: 'incidentCode',
       render: (val, row) => (
         <div>
-          <span className="font-bold font-mono text-amber-400 text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400 font-mono">{row.date} • {row.time}</span>
+          <span className="font-bold font-mono text-amber-700 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500 font-mono">{row.date} • {row.time}</span>
         </div>
       ),
     },
@@ -58,8 +58,8 @@ export const SafetyIncidentTable = ({ incidents = [] }) => {
       key: 'type',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400">
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500">
             {row.projectName} • {row.blockName} ({row.levelName})
           </span>
         </div>
@@ -75,9 +75,9 @@ export const SafetyIncidentTable = ({ incidents = [] }) => {
       key: 'description',
       render: (val, row) => (
         <div className="space-y-1 max-w-sm">
-          <p className="text-xs text-slate-200 line-clamp-2">{val}</p>
+          <p className="text-xs text-slate-800 line-clamp-2">{val}</p>
           {row.immediateAction && (
-            <p className="text-[10px] text-amber-300 italic">Action: {row.immediateAction}</p>
+            <p className="text-[11px] text-amber-800 font-medium">Action: {row.immediateAction}</p>
           )}
         </div>
       ),
@@ -85,7 +85,7 @@ export const SafetyIncidentTable = ({ incidents = [] }) => {
     {
       title: 'Corrective Action Required',
       key: 'correctiveAction',
-      render: (val) => <span className="text-xs text-slate-300 font-medium">{val || 'None'}</span>,
+      render: (val) => <span className="text-xs text-slate-700 font-medium">{val || 'None'}</span>,
     },
     {
       title: 'Safety Status',

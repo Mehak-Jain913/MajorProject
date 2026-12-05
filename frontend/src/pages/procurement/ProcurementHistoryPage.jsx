@@ -150,14 +150,14 @@ export const ProcurementHistoryPage = () => {
       key: 'code',
       render: (val, row) => (
         <div>
-          <div className="flex items-center gap-1.5 font-bold font-mono text-white text-xs">
-            {row.type === 'Purchase Request' && <FileText className="w-3.5 h-3.5 text-blue-400" />}
-            {row.type === 'Purchase Order' && <ReceiptText className="w-3.5 h-3.5 text-amber-400" />}
-            {row.type === 'Site Delivery' && <Truck className="w-3.5 h-3.5 text-purple-400" />}
-            {row.type === 'GRN Stock IN' && <FileCheck2 className="w-3.5 h-3.5 text-emerald-400" />}
+          <div className="flex items-center gap-1.5 font-bold font-mono text-slate-900 text-xs">
+            {row.type === 'Purchase Request' && <FileText className="w-3.5 h-3.5 text-blue-600" />}
+            {row.type === 'Purchase Order' && <ReceiptText className="w-3.5 h-3.5 text-amber-600" />}
+            {row.type === 'Site Delivery' && <Truck className="w-3.5 h-3.5 text-purple-600" />}
+            {row.type === 'GRN Stock IN' && <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />}
             <span>{val}</span>
           </div>
-          <span className="text-[10px] text-slate-400">{row.type}</span>
+          <span className="text-[11px] text-slate-500">{row.type}</span>
         </div>
       ),
     },
@@ -165,10 +165,10 @@ export const ProcurementHistoryPage = () => {
       title: 'Audit Trace (PR / PO / GRN)',
       key: 'poNumber',
       render: (val, row) => (
-        <div className="font-mono text-[11px] text-slate-300 space-y-0.5">
+        <div className="font-mono text-[11px] text-slate-700 space-y-0.5">
           {row.prNumber !== '—' && <div>PR: {row.prNumber}</div>}
-          {row.poNumber !== '—' && <div className="text-amber-400">PO: {row.poNumber}</div>}
-          {row.grnNumber !== '—' && <div className="text-emerald-400">GRN: {row.grnNumber}</div>}
+          {row.poNumber !== '—' && <div className="text-amber-700 font-semibold">PO: {row.poNumber}</div>}
+          {row.grnNumber !== '—' && <div className="text-emerald-700 font-semibold">GRN: {row.grnNumber}</div>}
         </div>
       ),
     },
@@ -177,8 +177,8 @@ export const ProcurementHistoryPage = () => {
       key: 'projectName',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400 font-medium">{row.supplierName}</span>
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.supplierName}</span>
         </div>
       ),
     },
@@ -187,8 +187,8 @@ export const ProcurementHistoryPage = () => {
       key: 'materialName',
       render: (val, row) => (
         <div>
-          <span className="font-semibold text-white text-xs block">{val}</span>
-          <span className="font-mono text-xs text-amber-400 font-bold">
+          <span className="font-semibold text-slate-900 text-xs block">{val}</span>
+          <span className="font-mono text-xs text-amber-700 font-bold">
             {row.quantity.toLocaleString('en-IN')} {row.unit}
           </span>
         </div>
@@ -198,14 +198,14 @@ export const ProcurementHistoryPage = () => {
       title: 'Value (INR)',
       key: 'value',
       align: 'right',
-      render: (val) => <span className="font-mono font-bold text-white text-xs">{formatINR(val)}</span>,
+      render: (val) => <span className="font-mono font-bold text-slate-900 text-xs">{formatINR(val)}</span>,
     },
     {
       title: 'Date',
       key: 'date',
       render: (val) => (
-        <div className="flex items-center gap-1 font-mono text-xs text-slate-300">
-          <Calendar className="w-3 h-3 text-slate-400" />
+        <div className="flex items-center gap-1 font-mono text-xs text-slate-700">
+          <Calendar className="w-3 h-3 text-slate-500" />
           <span>{val}</span>
         </div>
       ),
@@ -220,19 +220,19 @@ export const ProcurementHistoryPage = () => {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <div className="border-b border-slate-800 pb-4">
-        <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
-          <History className="w-6 h-6 text-amber-400" />
-          Procurement Master Audit History & Traceability Ledger
+      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+          <History className="w-6 h-6 text-amber-600" />
+          Procurement Master Audit History &amp; Traceability Ledger
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400">
+        <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
           End-to-end procurement stream tracing PR &rarr; PO &rarr; Supplier Dispatch &rarr; Delivery &rarr; GRN &rarr; Site Inventory Stock IN.
         </p>
       </div>
 
-      {/* Multi-Filter Bar (Section 26) */}
-      <div className="bg-slate-900/80 p-4 rounded-xl border border-slate-800 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider">
+      {/* Multi-Filter Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-amber-700 uppercase tracking-wider">
           <Filter className="w-4 h-4" />
           Multi-Dimensional Ledger Filters
         </div>

@@ -48,8 +48,8 @@ export const WorkProgressTable = ({ records = [], onUpdateProgress }) => {
       key: 'taskName',
       render: (val, row) => (
         <div>
-          <span className="font-bold text-white text-xs block">{val}</span>
-          <span className="text-[10px] text-slate-400">
+          <span className="font-bold text-slate-900 text-xs block">{val}</span>
+          <span className="text-[11px] text-slate-500">
             {row.projectName} • {row.blockName} ({row.levelName})
           </span>
         </div>
@@ -58,17 +58,17 @@ export const WorkProgressTable = ({ records = [], onUpdateProgress }) => {
     {
       title: 'Supervisor',
       key: 'supervisorId',
-      render: (val) => <span className="text-xs text-slate-300 font-medium">{val}</span>,
+      render: (val) => <span className="text-xs text-slate-700 font-medium">{val}</span>,
     },
     {
       title: 'Planned vs Completed',
       key: 'plannedQuantity',
       render: (val, row) => (
         <div className="font-mono text-xs">
-          <div className="text-slate-300">
-            Plan: <span className="font-bold text-white">{val} {row.unit}</span>
+          <div className="text-slate-600">
+            Plan: <span className="font-bold text-slate-900">{val} {row.unit}</span>
           </div>
-          <div className="text-emerald-400">
+          <div className="text-emerald-700">
             Done: <span className="font-bold">{row.completedQuantity} {row.unit}</span>
           </div>
         </div>
@@ -83,12 +83,12 @@ export const WorkProgressTable = ({ records = [], onUpdateProgress }) => {
         return (
           <div className="space-y-1 min-w-[140px]">
             <div className="flex justify-between text-[11px] font-mono">
-              <span className="text-white font-bold">{pct}%</span>
-              <span className="text-slate-400 text-[10px]">
+              <span className="text-slate-900 font-bold">{pct}%</span>
+              <span className="text-slate-500 text-[10px]">
                 {val > 0 ? `${row.completedQuantity} / ${row.plannedQuantity}` : '0%'}
               </span>
             </div>
-            <ProgressBar progress={pct} color={color} size="xs" />
+            <ProgressBar value={pct} variant={pct === 100 ? 'emerald' : 'amber'} size="sm" />
           </div>
         );
       },

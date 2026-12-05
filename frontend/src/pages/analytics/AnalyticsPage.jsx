@@ -42,15 +42,11 @@ export const AnalyticsPage = () => {
     target: p.plannedProgress,
   }));
 
-  // Reusable line data for trend
-  const scheduleTrendData = [
-    { label: 'Week 1', value: 20 },
-    { label: 'Week 2', value: 38 },
-    { label: 'Week 3', value: 52 },
-    { label: 'Week 4', value: 64 },
-    { label: 'Week 5', value: 71 },
-    { label: 'Week 6', value: projectAnalytics.avgActualProgress || 68 },
-  ];
+  // Real progress trend across active projects
+  const scheduleTrendData = (projectAnalytics.projectBreakdown || []).map((p) => ({
+    label: p.code || p.name,
+    value: p.actualProgress || 0,
+  }));
 
   return (
     <div className="space-y-6 pb-12">

@@ -211,6 +211,8 @@ export const AllocationModal = ({ isOpen, onClose }) => {
             label="Allocated Workers"
             name="allocatedCount"
             type="number"
+            min="1"
+            step="1"
             placeholder="e.g. 10"
             value={formData.allocatedCount}
             onChange={handleChange}
@@ -222,6 +224,8 @@ export const AllocationModal = ({ isOpen, onClose }) => {
             label="Planned Target Workers"
             name="requiredCount"
             type="number"
+            min="1"
+            step="1"
             placeholder="e.g. 12"
             value={formData.requiredCount}
             onChange={handleChange}

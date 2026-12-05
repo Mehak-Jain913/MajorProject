@@ -31,7 +31,7 @@ export const DailySiteSummary = ({
 }) => {
   const { projects, selectedProjectId, setSelectedProjectId } = useProjects();
 
-  const attendancePct = Math.round((workforcePresent / workforceRequired) * 100);
+  const attendancePct = workforceRequired > 0 ? Math.round((workforcePresent / workforceRequired) * 100) : 0;
 
   return (
     <div className="space-y-4">
