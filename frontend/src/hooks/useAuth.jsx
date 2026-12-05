@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { apiClient } from '../services/api';
 import { ROLES } from '../constants/roles';
 
@@ -9,6 +10,7 @@ const AuthContext = createContext({
   role: ROLES.ADMIN,
   isAuthenticated: false,
   isLoading: true,
+  isLoggingOut: false,
   login: async () => ({ success: false }),
   register: async () => ({ success: false }),
   updateProfile: async () => ({ success: false }),
@@ -30,10 +32,12 @@ const persistSessionUser = (userObj, token) => {
 };
 
 export const AuthProvider = ({ children }) => {
+  const location = useLocation();
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(ROLES.ADMIN);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     const initSession = async () => {
@@ -63,6 +67,7 @@ export const AuthProvider = ({ children }) => {
           localStorage.removeItem(AUTH_STORAGE_KEY);
           sessionStorage.removeItem(AUTH_STORAGE_KEY);
         }
+      } catch (err) {
         if (err?.status === 401 || err?.status === 403) {
           localStorage.removeItem(AUTH_STORAGE_KEY);
           sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -112,6 +117,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(authenticatedUser);
         setRole(authenticatedUser.role || ROLES.ADMIN);
+        setIsLoggingOut(false);
         setIsAuthenticated(true);
 
         return { success: true, user: authenticatedUser };
@@ -188,7 +194,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  useEffect(() => {
+    if (location.pathname === '/' && isLoggingOut) {
+      setIsLoggingOut(false);
+    }
+  }, [location.pathname, isLoggingOut]);
+
   const logout = () => {
+    setIsLoggingOut(true);
     apiClient.post('/auth/logout').catch(() => {});
     localStorage.removeItem(AUTH_STORAGE_KEY);
     sessionStorage.removeItem(AUTH_STORAGE_KEY);
@@ -204,6 +217,7 @@ export const AuthProvider = ({ children }) => {
         role,
         isAuthenticated,
         isLoading,
+        isLoggingOut,
         login,
         register,
         updateProfile,

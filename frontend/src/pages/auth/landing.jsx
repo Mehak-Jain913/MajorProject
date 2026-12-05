@@ -21,25 +21,26 @@ export const LandingPage = () => {
     }
   }, []);
 
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.muted = !isMusicOn;
+    }
+  }, [isMusicOn]);
+
   const handleToggleAudio = async () => {
     const videoEl = videoRef.current;
     if (!videoEl) return;
 
-    try {
-      if (isMusicOn) {
-        videoEl.muted = true;
-        setIsMusicOn(false);
-      } else {
-        videoEl.muted = false;
-        if (videoEl.paused) {
-          await videoEl.play();
-        }
-        setIsMusicOn(true);
+    const nextMusicOn = !isMusicOn;
+    videoEl.muted = !nextMusicOn;
+    setIsMusicOn(nextMusicOn);
+
+    if (nextMusicOn && videoEl.paused) {
+      try {
+        await videoEl.play();
+      } catch (error) {
+        console.warn('Video playback start deferred:', error?.message || error);
       }
-    } catch (error) {
-      videoEl.muted = true;
-      setIsMusicOn(false);
-      console.error('Unable to toggle video audio:', error);
     }
   };
 
@@ -116,24 +117,22 @@ export const LandingPage = () => {
 
           {!isAuthenticated ? (
             <>
-              <Button
-                variant="outline"
-                size="md"
-                leftIcon={UserPlus}
+              <button
+                type="button"
                 onClick={() => navigate('/signup')}
-                className="bg-slate-900/90 text-white hover:bg-slate-800 hover:text-white border-white/30 font-bold"
+                className="inline-flex items-center justify-center gap-2 text-sm px-4 py-2 rounded-lg bg-slate-900/90 text-white hover:bg-slate-800 hover:text-white border border-white/30 shadow-xs font-bold transition-all focus:outline-none focus:ring-2 focus:ring-slate-400 cursor-pointer"
               >
-                Sign Up
-              </Button>
-              <Button
-                variant="secondary"
-                size="md"
-                leftIcon={LogIn}
+                <UserPlus className="w-4 h-4 shrink-0" />
+                <span>Sign Up</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate('/login')}
-                className="font-bold shadow-lg shadow-amber-500/20"
+                className="inline-flex items-center justify-center gap-2 text-sm px-4 py-2 rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 border border-amber-500 font-bold shadow-lg shadow-amber-500/20 transition-all focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
               >
-                Login
-              </Button>
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span>Login</span>
+              </button>
             </>
           ) : (
             <button

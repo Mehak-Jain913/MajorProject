@@ -9,7 +9,7 @@ import { Loader2, HardHat } from 'lucide-react';
  * Redirects unauthenticated users to /login while saving intended target route.
  */
 export const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, isLoggingOut } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -27,6 +27,9 @@ export const ProtectedRoute = ({ children }) => {
   }
 
   if (!isAuthenticated) {
+    if (isLoggingOut) {
+      return <Navigate to="/" replace />;
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

@@ -19,13 +19,13 @@ export const Topbar = ({ onOpenMobile }) => {
 
   const handleLogout = () => {
     setShowUserMenu(false);
+    navigate('/', { replace: true });
     logout();
     addToast({
       title: 'Signed Out',
       message: 'You have been successfully logged out of BuildOps.',
       type: 'info',
     });
-    navigate('/', { replace: true });
   };
 
   const userName = user?.name || 'Project Manager';

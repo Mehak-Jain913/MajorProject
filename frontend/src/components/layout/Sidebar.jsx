@@ -173,13 +173,13 @@ export const Sidebar = ({ isMobileOpen, onCloseMobile, isCollapsed }) => {
           type="button"
           onClick={() => {
             if (onCloseMobile) onCloseMobile();
+            navigate('/', { replace: true });
             logout();
             addToast({
               title: 'Signed Out',
               message: 'You have been logged out of BuildOps.',
               type: 'info',
             });
-            navigate('/', { replace: true });
           }}
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-bold text-red-300 hover:bg-red-500/15 hover:text-red-200 transition-colors cursor-pointer"
         >
